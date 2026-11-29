@@ -69,6 +69,36 @@ class VideoRTCPTT extends VideoRTC {
         return offer;
     }
 
+    /** Sign a FRESH stream URL on every (re)connection, like AlexxIT's webrtc-camera.js.
+     *  `auth/sign_path` URLs are only valid for 30 s (Home Assistant default). Signing once, when the
+     *  card was created, meant every reconnection (back to the app, screen on again, tab hidden > 5 s,
+     *  camera leaving privacy mode) replayed an expired URL: HA refused it ("invalid authentication"
+     *  on /api/webrtc/ws) and the picture never came back (VideoRTC retries every 15 s with the same URL). */
+    onconnect() {
+        if (!this.signer) return super.onconnect();
+        if (!this.isConnected || this.ws || this.pc || this.signing) return false;
+        this.signing = true;
+        this.signer().then(url => {
+            this.signing = false;
+            this.wsURL = url;
+            super.onconnect();
+        }).catch(e => {
+            this.signing = false;
+            if (this.onStreamError) this.onStreamError(e);
+            // retry at VideoRTC's pace (every 15 s) while the card is shown
+            if (this.isConnected && !this.reconnectTID) {
+                this.reconnectTID = setTimeout(() => { this.reconnectTID = 0; this.onconnect(); }, this.RECONNECT_TIMEOUT);
+            }
+        });
+        return true;
+    }
+
+    /** Black background while loading (without a poster, the Android WebView draws its grey video icon). */
+    oninit() {
+        super.oninit();
+        this.video.poster = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+    }
+
     talk(active) {
         let n = 0;
         this.micTracks.forEach(t => { t.enabled = active; n++; });
@@ -155,6 +185,13 @@ class PttCameraCard extends HTMLElement {
         video.mode = 'webrtc';
         video.media = 'video,audio,microphone';
         video.background = false;
+        // Sign on EVERY connection (VideoRTCPTT.onconnect). Set BEFORE inserting the element,
+        // because inserting it starts the first connection.
+        video.signer = async () => {
+            const data = await this._hass.callWS({ type: 'auth/sign_path', path: '/api/webrtc/ws' });
+            return 'ws' + this._hass.hassUrl(data.path).substring(4) + '&url=' + encodeURIComponent(this.config.url);
+        };
+        video.onStreamError = (e) => { label.textContent = 'Stream unavailable'; help.textContent = String(e); };
         frame.appendChild(video);
 
         video.onMicState = (state, err) => {
@@ -183,15 +220,8 @@ class PttCameraCard extends HTMLElement {
         document.addEventListener('visibilitychange', () => { if (document.hidden) close(); });
         window.addEventListener('pagehide', close);
 
-        // --- open the stream, exactly like the official card ---
-        try {
-            const data = await this._hass.callWS({ type: 'auth/sign_path', path: '/api/webrtc/ws' });
-            video.src = 'ws' + this._hass.hassUrl(data.path).substring(4)
-                      + '&url=' + encodeURIComponent(this.config.url);
-        } catch (e) {
-            label.textContent = 'Stream unavailable';
-            help.textContent = String(e);
-        }
+        // --- open the stream: VideoRTCPTT.onconnect signs a fresh URL on every connection ---
+        video.onconnect();
     }
 }
 
@@ -204,4 +234,4 @@ window.customCards.push({
     description: 'go2rtc WebRTC stream + hold-to-talk microphone.',
 });
 
-console.info('%c PTT-CAMERA-CARD %c 1.0 ', 'background:#d32f2f;color:#fff', '');
+console.info('%c PTT-CAMERA-CARD %c 1.2 ', 'background:#d32f2f;color:#fff', '');
