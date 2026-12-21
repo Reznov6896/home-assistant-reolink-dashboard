@@ -1,7 +1,8 @@
 # Camera dashboard scripts, to add to scripts.yaml.
 # camera_ptz_*: 250 ms pulse then Stop (the integration's PTZ buttons start a CONTINUOUS move).
 # camera_take_snapshot / camera_record_clip: manual capture; if privacy mode is on, it is lifted for the
-#   capture and restored. Files go to /media/reolink (add it to allowlist_external_dirs).
+#   capture and restored (needs the input_boolean helper described below). Files go to /media/reolink
+#   (add it to allowlist_external_dirs).
 camera_ptz_up:
   alias: Camera - PTZ pulse up
   icon: mdi:arrow-up-bold
@@ -59,6 +60,13 @@ camera_ptz_right:
     target:
       entity_id: button.living_room_ptz_stop
 
+# Snapshot and clip share privacy mode. The script that lifts it turns on
+# input_boolean.camera_privacy_to_restore; the LAST of the two to finish turns privacy mode back on
+# and clears the flag. Without it, a snapshot taken during a clip restored privacy mode and cut the clip.
+# Helper to create once (Settings > Devices & services > Helpers > Toggle), or in configuration.yaml:
+#   input_boolean:
+#     camera_privacy_to_restore:
+#       name: Camera privacy to restore
 camera_take_snapshot:
   alias: Camera - take snapshot
   icon: mdi:camera
@@ -70,6 +78,9 @@ camera_take_snapshot:
   sequence:
   - if: "{{ was_private }}"
     then:
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.camera_privacy_to_restore
     - action: switch.turn_off
       target:
         entity_id: switch.living_room_privacy_mode
@@ -84,11 +95,16 @@ camera_take_snapshot:
       entity_id: camera.living_room_snapshots_clear
     data:
       filename: "{{ file }}"
-  - if: "{{ was_private }}"
+  - if: "{{ not is_state('script.camera_record_clip', 'on') }}"
     then:
-    - action: switch.turn_on
+    - if: "{{ is_state('input_boolean.camera_privacy_to_restore', 'on') }}"
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.living_room_privacy_mode
+    - action: input_boolean.turn_off
       target:
-        entity_id: switch.living_room_privacy_mode
+        entity_id: input_boolean.camera_privacy_to_restore
   - action: persistent_notification.create
     data:
       title: Camera
@@ -104,12 +120,16 @@ camera_record_clip:
   sequence:
   - if: "{{ was_private }}"
     then:
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.camera_privacy_to_restore
     - action: switch.turn_off
       target:
         entity_id: switch.living_room_privacy_mode
     - wait_template: "{{ states('camera.living_room_clear') not in ['unavailable', 'unknown'] }}"
       timeout:
         seconds: 60
+    # RTSP can take up to ~30 s to answer after wake-up; recording too early can hang camera.record
     - delay:
         seconds: 25
   - action: camera.record
@@ -119,11 +139,16 @@ camera_record_clip:
     data:
       filename: "{{ file }}"
       duration: 120
-  - if: "{{ was_private }}"
+  - if: "{{ not is_state('script.camera_take_snapshot', 'on') }}"
     then:
-    - action: switch.turn_on
+    - if: "{{ is_state('input_boolean.camera_privacy_to_restore', 'on') }}"
+      then:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.living_room_privacy_mode
+    - action: input_boolean.turn_off
       target:
-        entity_id: switch.living_room_privacy_mode
+        entity_id: input_boolean.camera_privacy_to_restore
   - action: persistent_notification.create
     data:
       title: Camera
