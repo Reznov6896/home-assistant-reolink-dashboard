@@ -1,5 +1,5 @@
 /**
- * ptt-camera-card.js — camera live view with a HOLD-TO-TALK button.
+ * ptt-camera-card.js: camera live view with a HOLD-TO-TALK button.
  *
  * DEPENDENCIES (not redistributed here)
  *   - go2rtc (AlexxIT, MIT): https://github.com/AlexxIT/go2rtc
@@ -13,13 +13,14 @@
  *   Here the microphone is negotiated ONCE, left MUTED (`track.enabled = false`), and the
  *   button only unmutes it while held.
  *
- * ALSO FIXES — silent failure
+ * ALSO FIXES: silent failure
  *   In video-rtc.js, `getUserMedia` sits in `try { } catch (e) { console.warn(e) }`: outside a
  *   secure context (http:// on an IP address), `navigator.mediaDevices` does not exist, the
  *   microphone is skipped silently and the video keeps playing. Here the failure is shown on screen.
  *
  * USAGE
  *   Dashboard resource (JavaScript module): /local/ptt-camera-card.js
+ *   (added automatically when installed through HACS as a custom "Dashboard" repository)
  *   Card:  type: custom:ptt-camera-card
  *          url: <go2rtc stream name, the one carrying the backchannel>
  *
@@ -40,6 +41,9 @@ class VideoRTCPTT extends VideoRTC {
     async createOffer(pc) {
         // Same logic as the parent class, with three differences:
         // tracks are KEPT, created MUTED, and failures are REPORTED.
+        // A new offer means a new peer connection: tracks from the previous one are dead
+        // (WebRTC Camera 3.7 stops them itself when the connection fails), drop them.
+        this.releaseMic();
         if (this.media.indexOf('microphone') >= 0) {
             if (!window.isSecureContext || !navigator.mediaDevices) {
                 this.onMicState?.('insecure');
@@ -105,12 +109,25 @@ class VideoRTCPTT extends VideoRTC {
         return n;
     }
 
-    /** Safety net: on disconnect, the microphone must be muted and released. */
-    disconnectedCallback() {
-        this.talk(false);
+    releaseMic() {
         this.micTracks.forEach(t => t.stop());
         this.micTracks = [];
+    }
+
+    /** Safety net: when the element leaves the page, the microphone is muted RIGHT AWAY. */
+    disconnectedCallback() {
+        this.talk(false);
         super.disconnectedCallback();
+    }
+
+    /** Tracks are only STOPPED on the real disconnection. VideoRTC waits 5 s (DISCONNECT_TIMEOUT)
+     *  before closing, and keeps the connection if the element comes back in time (dashboard
+     *  re-render, tab hidden then shown). Stopping them in disconnectedCallback left the video
+     *  running with a dead microphone until the page was reloaded. */
+    ondisconnect() {
+        this.releaseMic();
+        this.onMicState?.('connecting');   // button disabled until the next offer has a microphone
+        return super.ondisconnect();
     }
 }
 
@@ -118,6 +135,7 @@ if (!customElements.get('video-rtc-ptt')) customElements.define('video-rtc-ptt',
 
 const MESSAGES = {
     'ready':    ['Hold to talk', ''],
+    'connecting': ['Connecting…', ''],
     'insecure': ['Microphone unavailable',
         'Browsers only allow the microphone in a secure context. Open Home Assistant over HTTPS (mobile app included). Chrome workaround: add the Home Assistant address to chrome://flags/#unsafely-treat-insecure-origin-as-secure, then restart Chrome.'],
     'denied':   ['Microphone denied', 'Permission was denied. Click the icon left of the address bar to grant it again.'],
@@ -217,11 +235,30 @@ class PttCameraCard extends HTMLElement {
         // tab switch, page closed.
         ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(
             ev => button.addEventListener(ev, close));
-        document.addEventListener('visibilitychange', () => { if (document.hidden) close(); });
-        window.addEventListener('pagehide', close);
+        this._close = close;
+        this._onVisibility = () => { if (document.hidden) close(); };
+        this._listen();
 
         // --- open the stream: VideoRTCPTT.onconnect signs a fresh URL on every connection ---
         video.onconnect();
+    }
+
+    // Page-level listeners follow the card: removed when it leaves the page, added back if it returns.
+    _listen() {
+        if (!this._close || this._listening) return;
+        this._listening = true;
+        document.addEventListener('visibilitychange', this._onVisibility);
+        window.addEventListener('pagehide', this._close);
+    }
+
+    connectedCallback() { this._listen(); }
+
+    disconnectedCallback() {
+        if (!this._listening) return;
+        this._listening = false;
+        this._close();
+        document.removeEventListener('visibilitychange', this._onVisibility);
+        window.removeEventListener('pagehide', this._close);
     }
 }
 
@@ -234,4 +271,4 @@ window.customCards.push({
     description: 'go2rtc WebRTC stream + hold-to-talk microphone.',
 });
 
-console.info('%c PTT-CAMERA-CARD %c 1.2 ', 'background:#d32f2f;color:#fff', '');
+console.info('%c PTT-CAMERA-CARD %c 1.3.0 ', 'background:#d32f2f;color:#fff', '');
