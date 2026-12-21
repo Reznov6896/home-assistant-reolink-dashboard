@@ -1,0 +1,5 @@
+# Long lines are fine in prose.
+MD013: false
+# The README folds the second screenshot in a <details> block.
+MD033:
+  allowed_elements: [details, summary]
