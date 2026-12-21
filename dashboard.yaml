@@ -1,9 +1,11 @@
-# Security view + fullscreen camera view.
-# Two views to place under `views:` of a YAML-mode dashboard; `/lovelace/` = your dashboard path.
+# Security view + fullscreen camera view, as a complete YAML-mode dashboard.
+# Use it as its own dashboard (lovelace: dashboards: ... mode: yaml, filename: this file), or copy the two
+# views under `views:` of yours. `/lovelace/` in navigation_path = your dashboard path.
 # Entities: prefix `living_room_` = the camera's device name in the Reolink integration ("Living room").
 # `custom:ptt-camera-card` needs the /local/ptt-camera-card.js resource (module) and the WebRTC Camera integration.
-# card-mod (optional) centres the title and hides the four blank cells of the PTZ pad; without it
-# they show as empty buttons.
+# card-mod (optional) centres the title, hides the four blank cells of the PTZ pad (without it they show
+# as empty buttons) and lets long tile names wrap on a phone (`&tile_name_wrap`, reused with `*tile_name_wrap`).
+views:
   - title: Security
     path: security
     icon: mdi:shield-home
@@ -84,7 +86,7 @@
               columns: 12
               rows: 2
             entity: select.living_room_day_night_mode
-            name: Image — auto / color / black & white
+            name: "Image: auto / color / black & white"
             icon: mdi:theme-light-dark
           - type: tile
             grid_options:
@@ -209,11 +211,16 @@
                 card_mod:
                   style: |
                     ha-card { background: none !important; box-shadow: none !important; pointer-events: none; }
+          # Phone: a long tile name wraps onto two lines instead of being cut with "...". PC unchanged.
           - type: tile
+            card_mod: &tile_name_wrap
+              style: |
+                @media (max-width: 600px) { .primary { white-space: normal !important; line-height: 16px !important; } }
             entity: sensor.living_room_ptz_pan_position
             name: Pan position
             icon: mdi:arrow-left-right
           - type: tile
+            card_mod: *tile_name_wrap
             entity: sensor.living_room_ptz_tilt_position
             name: Tilt position
             icon: mdi:arrow-up-down
@@ -246,9 +253,11 @@
               target:
                 entity_id: button.living_room_guard_go_to
           - type: tile
+            card_mod: *tile_name_wrap
             entity: switch.living_room_guard_return
             name: Auto-return
           - type: tile
+            card_mod: *tile_name_wrap
             entity: number.living_room_guard_return_time
             name: Return delay
           - type: tile
@@ -277,32 +286,41 @@
           - type: heading
             heading: Detection
             icon: mdi:motion-sensor
+          # Not a Reolink entity: any door or window contact sensor you have. Remove the tile if you have none.
           - type: tile
+            card_mod: *tile_name_wrap
             entity: binary_sensor.front_door
             name: Front door
             icon: mdi:door
           - type: tile
+            card_mod: *tile_name_wrap
             entity: binary_sensor.living_room_person
             name: Person
           - type: tile
+            card_mod: *tile_name_wrap
             entity: binary_sensor.living_room_motion
             name: Motion
           - type: tile
+            card_mod: *tile_name_wrap
             entity: binary_sensor.living_room_animal
             name: Animal
           - type: tile
+            card_mod: *tile_name_wrap
             entity: binary_sensor.living_room_baby_crying
             name: Baby crying
           - type: heading
             heading: Sensitivity
             icon: mdi:tune-vertical
           - type: tile
+            card_mod: *tile_name_wrap
             entity: number.living_room_motion_sensitivity
             name: Motion
           - type: tile
+            card_mod: *tile_name_wrap
             entity: number.living_room_ai_person_sensitivity
             name: Person (AI)
           - type: tile
+            card_mod: *tile_name_wrap
             entity: number.living_room_ai_animal_sensitivity
             name: Animal (AI)
       - type: grid
