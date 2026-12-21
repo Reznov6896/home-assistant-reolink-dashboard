@@ -62,7 +62,8 @@ camera_ptz_right:
 
 # Snapshot and clip share privacy mode. The script that lifts it turns on
 # input_boolean.camera_privacy_to_restore; the LAST of the two to finish turns privacy mode back on
-# and clears the flag. Without it, a snapshot taken during a clip restored privacy mode and cut the clip.
+# and clears the flag, so a snapshot taken during a clip doesn't cut it. A flag left on by an interrupted
+# script (restart, error) is cleared when a capture starts with privacy mode off and nothing else running.
 # Helper to create once (Settings > Devices & services > Helpers > Toggle), or in configuration.yaml:
 #   input_boolean:
 #     camera_privacy_to_restore:
@@ -76,6 +77,11 @@ camera_take_snapshot:
     was_private: "{{ is_state('switch.living_room_privacy_mode', 'on') }}"
     file: "/media/reolink/photo_{{ now().strftime('%Y%m%d_%H%M%S') }}.jpg"
   sequence:
+  - if: "{{ not was_private and not is_state('script.camera_record_clip', 'on') }}"
+    then:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.camera_privacy_to_restore
   - if: "{{ was_private }}"
     then:
     - action: input_boolean.turn_on
@@ -95,6 +101,11 @@ camera_take_snapshot:
       entity_id: camera.living_room_snapshots_clear
     data:
       filename: "{{ file }}"
+  - action: persistent_notification.create
+    data:
+      title: Camera
+      message: "Snapshot saved: {{ file }}"
+  # last step, so each script checks the other one as late as possible
   - if: "{{ not is_state('script.camera_record_clip', 'on') }}"
     then:
     - if: "{{ is_state('input_boolean.camera_privacy_to_restore', 'on') }}"
@@ -105,10 +116,6 @@ camera_take_snapshot:
     - action: input_boolean.turn_off
       target:
         entity_id: input_boolean.camera_privacy_to_restore
-  - action: persistent_notification.create
-    data:
-      title: Camera
-      message: "Snapshot saved: {{ file }}"
 camera_record_clip:
   alias: Camera - record 2 minutes
   icon: mdi:record-rec
@@ -118,6 +125,11 @@ camera_record_clip:
     was_private: "{{ is_state('switch.living_room_privacy_mode', 'on') }}"
     file: "/media/reolink/video_{{ now().strftime('%Y%m%d_%H%M%S') }}.mp4"
   sequence:
+  - if: "{{ not was_private and not is_state('script.camera_take_snapshot', 'on') }}"
+    then:
+    - action: input_boolean.turn_off
+      target:
+        entity_id: input_boolean.camera_privacy_to_restore
   - if: "{{ was_private }}"
     then:
     - action: input_boolean.turn_on
@@ -139,6 +151,11 @@ camera_record_clip:
     data:
       filename: "{{ file }}"
       duration: 120
+  - action: persistent_notification.create
+    data:
+      title: Camera
+      message: "Clip saved: {{ file }}"
+  # last step, so each script checks the other one as late as possible
   - if: "{{ not is_state('script.camera_take_snapshot', 'on') }}"
     then:
     - if: "{{ is_state('input_boolean.camera_privacy_to_restore', 'on') }}"
@@ -149,7 +166,3 @@ camera_record_clip:
     - action: input_boolean.turn_off
       target:
         entity_id: input_boolean.camera_privacy_to_restore
-  - action: persistent_notification.create
-    data:
-      title: Camera
-      message: "Clip saved: {{ file }}"

@@ -50,6 +50,11 @@ class VideoRTCPTT extends VideoRTC {
             } else {
                 try {
                     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    if (this.pc !== pc) {
+                        // disconnected while the browser was asking: don't keep a live microphone
+                        stream.getTracks().forEach(track => track.stop());
+                        throw Object.assign(new Error('disconnected'), { name: 'Disconnected' });
+                    }
                     stream.getTracks().forEach(track => {
                         track.enabled = false;                       // muted by default
                         this.micTracks.push(track);
@@ -57,7 +62,8 @@ class VideoRTCPTT extends VideoRTC {
                     });
                     this.onMicState?.(this.micTracks.length ? 'ready' : 'no-track');
                 } catch (e) {
-                    this.onMicState?.(e && e.name === 'NotAllowedError' ? 'denied' : 'error', e);
+                    if (e && e.name === 'Disconnected') this.onMicState?.('connecting');
+                    else this.onMicState?.(e && e.name === 'NotAllowedError' ? 'denied' : 'error', e);
                 }
             }
         }
@@ -120,10 +126,9 @@ class VideoRTCPTT extends VideoRTC {
         super.disconnectedCallback();
     }
 
-    /** Tracks are only STOPPED on the real disconnection. VideoRTC waits 5 s (DISCONNECT_TIMEOUT)
+    /** Tracks are only stopped on the real disconnection. VideoRTC waits 5 s (DISCONNECT_TIMEOUT)
      *  before closing, and keeps the connection if the element comes back in time (dashboard
-     *  re-render, tab hidden then shown). Stopping them in disconnectedCallback left the video
-     *  running with a dead microphone until the page was reloaded. */
+     *  re-render, tab hidden then shown); the microphone has to keep working in that case. */
     ondisconnect() {
         this.releaseMic();
         this.onMicState?.('connecting');   // button disabled until the next offer has a microphone
@@ -231,6 +236,8 @@ class PttCameraCard extends HTMLElement {
             onair.classList.remove('on');
         };
         button.addEventListener('pointerdown', open);
+        // a long press on Android opens the context menu, which cancels the pointer and cuts the talk
+        button.addEventListener('contextmenu', e => e.preventDefault());
         // Every exit path mutes the microphone: release, leaving the button, lost pointer,
         // tab switch, page closed.
         ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(

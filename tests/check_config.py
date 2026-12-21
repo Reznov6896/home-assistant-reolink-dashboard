@@ -87,11 +87,12 @@ def main():
             sources = (go2rtc.get("streams") or {}).get(node.get("url"))
             if not sources:
                 problems.append(f"ptt-camera-card url {node.get('url')!r} is not a go2rtc stream")
-            elif not any("#backchannel=1" in s for s in sources):
+            elif not any("#backchannel=1" in s for s in (sources if isinstance(sources, list) else [sources])):
                 problems.append("the ptt-camera-card stream has no #backchannel=1 source")
 
     # go2rtc.yaml must only hold placeholders
-    for s in sum((v for v in (go2rtc.get("streams") or {}).values()), []):
+    streams = (go2rtc.get("streams") or {}).values()
+    for s in [src for v in streams for src in (v if isinstance(v, list) else [v])]:
         if not re.match(r"^rtsp://USER:PASSWORD@CAMERA_IP:554/", s):
             problems.append(f"go2rtc.yaml: source is not a placeholder: {s[:20]}...")
     api = go2rtc.get("api") or {}

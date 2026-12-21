@@ -118,6 +118,13 @@ function withMicrophone(impl) {
         value: { mediaDevices: { getUserMedia: impl } }, configurable: true, writable: true,
     });
 }
+// Same order as VideoRTC.onwebrtc: createOffer(pc) is called, then this.pc = pc is set
+// while the offer is still being built.
+function offer(v, pc = fakePc()) {
+    const done = v.createOffer(pc);
+    v.pc = pc;
+    return done;
+}
 function player() {
     const v = new VideoRTCPTT();
     v.media = 'video,audio,microphone';
@@ -139,7 +146,7 @@ test('the microphone is negotiated muted, sendonly, next to recvonly video and a
     withMicrophone(async () => ({ getTracks: () => [t] }));
     const v = player();
     const pc = fakePc();
-    await v.createOffer(pc);
+    await offer(v, pc);
     assert.equal(t.enabled, false);
     assert.deepEqual(pc.transceivers, [['mic', 'sendonly'], ['video', 'recvonly'], ['audio', 'recvonly']]);
     assert.deepEqual(v.states, ['ready']);
@@ -154,7 +161,7 @@ test('an insecure context is reported, not skipped silently', async () => {
     let asked = false;
     withMicrophone(async () => { asked = true; return { getTracks: () => [] }; });
     const v = player();
-    await v.createOffer(fakePc());
+    await offer(v);
     assert.deepEqual(v.states, ['insecure']);
     assert.equal(asked, false);
     window.isSecureContext = true;
@@ -163,7 +170,7 @@ test('an insecure context is reported, not skipped silently', async () => {
 test('a denied permission is reported as such', async () => {
     withMicrophone(async () => { const e = new Error('no'); e.name = 'NotAllowedError'; throw e; });
     const v = player();
-    await v.createOffer(fakePc());
+    await offer(v);
     assert.deepEqual(v.states, ['denied']);
 });
 
@@ -171,7 +178,7 @@ test('leaving the page mutes at once but keeps the track until the real disconne
     const t = fakeTrack();
     withMicrophone(async () => ({ getTracks: () => [t] }));
     const v = player();
-    await v.createOffer(fakePc());
+    await offer(v);
     v.talk(true);
     v.disconnectedCallback();
     assert.equal(t.enabled, false, 'muted right away');
@@ -183,14 +190,25 @@ test('leaving the page mutes at once but keeps the track until the real disconne
     assert.equal(v.states.at(-1), 'connecting', 'button disabled until the next offer');
 });
 
+test('a microphone granted after the connection closed is stopped, not kept', async () => {
+    const t = fakeTrack();
+    let v;
+    withMicrophone(async () => { await null; v.pc = null; return { getTracks: () => [t] }; });   // closed while asking
+    v = player();
+    await offer(v);
+    assert.equal(t.stopped, true);
+    assert.equal(v.talk(true), 0);
+    assert.deepEqual(v.states, ['connecting']);
+});
+
 test('a new offer drops the tracks of the previous connection', async () => {
     const first = fakeTrack();
     const second = fakeTrack();
     const tracks = [first, second];
     withMicrophone(async () => ({ getTracks: () => [tracks.shift()] }));
     const v = player();
-    await v.createOffer(fakePc());
-    await v.createOffer(fakePc());
+    await offer(v);
+    await offer(v);
     assert.equal(first.stopped, true);
     assert.equal(v.talk(true), 1);
     assert.equal(second.enabled, true);
@@ -235,8 +253,12 @@ test('the button talks only while held, and page-level listeners follow the card
     const haCard = c.children[0];
     const button = haCard.querySelector('.button');
     const video = haCard.querySelector('.frame').children[0];
-    await video.createOffer(fakePc());
+    await offer(video);
     assert.equal(button.disabled, false);
+
+    let prevented = false;
+    button.fire('contextmenu', { preventDefault() { prevented = true; } });
+    assert.equal(prevented, true, 'long press must not open the context menu');
 
     button.fire('pointerdown');
     assert.equal(t.enabled, true);

@@ -391,7 +391,7 @@ views:
               action: perform-action
               perform_action: script.camera_take_snapshot
               confirmation:
-                text: "Take a snapshot? If privacy mode is on, it is lifted for the capture (about 30 s) and restored."
+                text: "Take a snapshot? If privacy mode is on, it is lifted for the capture (up to a minute) and restored."
           - type: button
             name: Record 2 minutes
             icon: mdi:record-rec
