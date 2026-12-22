@@ -243,6 +243,48 @@ test('a signing failure is shown and retried', async (t) => {
     assert.equal(calls, 2);
 });
 
+test('"MIC ON" goes away when the connection drops while talking', async () => {
+    const tracks = [fakeTrack(), fakeTrack()];
+    const [t, later] = tracks;
+    withMicrophone(async () => ({ getTracks: () => [tracks.shift()] }));
+    const c = new PttCameraCard();
+    c.setConfig({ url: 'living_room' });
+    let offline = false;
+    c.hass = {
+        callWS: async () => { if (offline) throw new Error('offline'); return { path: '/api/webrtc/ws?authSig=x' }; },
+        hassUrl: p => 'https://ha' + p,
+    };
+    await new Promise(r => setImmediate(r));
+    const button = c.children[0].querySelector('.button');
+    const onair = c.children[0].querySelector('.onair');
+    const video = c.children[0].querySelector('.frame').children[0];
+    const lost = () => { video.ws = null; video.pc = null; video.onconnect(); };   // what VideoRTC does on "failed"
+    await offer(video);
+    button.fire('pointerdown');
+    assert.equal(onair.classList.contains('on'), true);
+
+    lost();
+    assert.equal(onair.classList.contains('on'), false, 'right away, before the new connection');
+    assert.equal(t.enabled, false);
+    assert.equal(button.disabled, true);
+
+    // connected again, still holding the button: the new track is muted, the display says so
+    await new Promise(r => setImmediate(r));
+    await offer(video);
+    assert.equal(later.enabled, false);
+    assert.equal(onair.classList.contains('on'), false);
+    assert.equal(button.disabled, false);
+
+    button.fire('pointerdown');
+    offline = true;
+    lost();
+    await new Promise(r => setImmediate(r));
+    assert.equal(onair.classList.contains('on'), false);
+    assert.equal(c.children[0].querySelector('.label').textContent, 'Stream unavailable');
+    clearTimeout(video.reconnectTID);
+    c.disconnectedCallback();
+});
+
 test('the button talks only while held, and page-level listeners follow the card', async () => {
     const t = fakeTrack();
     withMicrophone(async () => ({ getTracks: () => [t] }));

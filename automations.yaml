@@ -1,0 +1,31 @@
+# Safety net for camera_take_snapshot and camera_record_clip (scripts.yaml), to add to automations.yaml.
+# They lift privacy mode for a capture. If Home Assistant restarts, the script is stopped before the end or the
+# camera is unreachable when it finishes, input_boolean.camera_privacy_to_restore is still on: this automation
+# then turns privacy mode back on.
+- id: camera_restore_privacy
+  alias: Camera - restore privacy mode after an interrupted capture
+  mode: single
+  max_exceeded: silent
+  triggers:
+  - trigger: homeassistant
+    event: start
+  # the camera can come back a while after the start
+  - trigger: state
+    entity_id: switch.living_room_privacy_mode
+  - trigger: state
+    entity_id:
+    - script.camera_take_snapshot
+    - script.camera_record_clip
+    to: "off"
+  conditions: >-
+    {{ is_state('input_boolean.camera_privacy_to_restore', 'on')
+       and states('switch.living_room_privacy_mode') in ['on', 'off']
+       and not is_state('script.camera_take_snapshot', 'on')
+       and not is_state('script.camera_record_clip', 'on') }}
+  actions:
+  - action: switch.turn_on
+    target:
+      entity_id: switch.living_room_privacy_mode
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.camera_privacy_to_restore

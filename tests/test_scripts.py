@@ -1,0 +1,172 @@
+"""Runs the snapshot and clip scripts, and the automation behind them, in a Home Assistant test instance.
+The camera is a fake one; the shell command that looks for the file is the real one."""
+
+import asyncio
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+from homeassistant.core import CoreState, callback
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.setup import async_setup_component
+from pytest_homeassistant.common import async_mock_service
+
+ROOT = Path(__file__).parent.parent
+TEXT = re.sub(r"\b(seconds|minutes): \d+", "seconds: 0.05",  # no real waiting
+              (ROOT / "scripts.yaml").read_text(encoding="utf-8"))
+AUTOMATIONS = yaml.safe_load((ROOT / "automations.yaml").read_text(encoding="utf-8"))
+SHELL = yaml.safe_load((ROOT / "configuration.yaml").read_text(encoding="utf-8"))["shell_command"]
+PRIVACY = "switch.living_room_privacy_mode"
+FLAG = "input_boolean.camera_privacy_to_restore"
+CASES = pytest.mark.parametrize(("script", "service", "camera", "word"), [
+    ("camera_take_snapshot", "snapshot", "camera.living_room_snapshots_clear", "Snapshot"),
+    ("camera_record_clip", "record", "camera.living_room_clear", "Clip"),
+])
+
+
+@pytest.fixture(autouse=True)
+def config_folder(hass, tmp_path):
+    hass.config.config_dir = str(tmp_path)
+
+
+@pytest.fixture
+def run(hass, tmp_path):
+    async def _run(script, service, camera, action, privacy_at_the_end="off"):
+        """Starts in privacy mode; returns the messages and the privacy restores."""
+        hass.states.async_set(PRIVACY, "on")
+        hass.states.async_set(FLAG, "off")
+        hass.states.async_set(camera, "idle")
+
+        async def capture(call):
+            await action(tmp_path / Path(call.data["filename"]).name)
+
+        hass.services.async_register("camera", service, capture)
+        for value in ("on", "off"):
+            hass.services.async_register("input_boolean", f"turn_{value}", callback(
+                lambda call, value=value: hass.states.async_set(FLAG, value)))
+        hass.services.async_register("switch", "turn_off", callback(
+            lambda call: hass.states.async_set(PRIVACY, privacy_at_the_end)))
+        restored = async_mock_service(hass, "switch", "turn_on")
+        notes = async_mock_service(hass, "persistent_notification", "create")
+        assert await async_setup_component(hass, "shell_command", {"shell_command": SHELL})
+        scripts = yaml.safe_load(TEXT.replace("/media/reolink", str(tmp_path)))
+        assert await async_setup_component(hass, "script", {"script": scripts})
+        async with asyncio.timeout(10):
+            await hass.services.async_call("script", script, blocking=True)
+        return [n.data["message"] for n in notes], restored
+
+    return _run
+
+
+async def _writes(path):
+    path.write_bytes(b"image")
+
+
+async def _writes_an_empty_file(path):
+    path.touch()
+
+
+async def _no_image(path):
+    """Camera unavailable, or answering without an image: Home Assistant writes nothing and reports nothing."""
+
+
+async def _fails(path):
+    raise HomeAssistantError("no answer")
+
+
+@CASES
+async def test_saved(hass, tmp_path, run, script, service, camera, word):
+    notes, restored = await run(script, service, camera, _writes)
+    [file] = [f for f in tmp_path.iterdir() if f.stem.startswith(("photo", "video"))]
+    assert notes == [f"{word} saved: {file}"]
+    assert [c.data["entity_id"] for c in restored] == [[PRIVACY]]
+    assert hass.states.get(FLAG).state == "off"
+
+
+@CASES
+@pytest.mark.parametrize("action", [_no_image, _writes_an_empty_file, _fails])
+async def test_nothing_saved(run, script, service, camera, word, action):
+    notes, restored = await run(script, service, camera, action)
+    assert notes == [f"{word} failed, no file saved"]
+    assert [c.data["entity_id"] for c in restored] == [[PRIVACY]]
+
+
+async def test_clip_of_a_stream_that_never_answers(run):
+    """camera.record never returns then: the clip script gives up, says so and restores privacy mode."""
+    async def stuck(path):
+        await asyncio.Event().wait()
+
+    notes, restored = await run("camera_record_clip", "record", "camera.living_room_clear", stuck)
+    assert notes == ["Clip failed, no file saved"]
+    assert [c.data["entity_id"] for c in restored] == [[PRIVACY]]
+
+
+@CASES
+async def test_camera_unreachable_at_the_end(hass, run, script, service, camera, word):
+    """Privacy mode can't be restored now: the flag stays on for the automation."""
+    notes, restored = await run(script, service, camera, _writes, privacy_at_the_end="unavailable")
+    assert restored == []
+    assert hass.states.get(FLAG).state == "on"
+    # another capture right after, the camera still away: the flag must survive it too
+    await hass.services.async_call("script", script, blocking=True)
+    assert hass.states.get(FLAG).state == "on"
+    hass.states.async_set(PRIVACY, "off")
+    await hass.services.async_call("script", script, blocking=True)
+    assert restored[0].data["entity_id"] == [PRIVACY]
+
+
+@pytest.fixture
+async def interrupted(hass):
+    """The automation, with the flag left on by an interrupted capture. Returns the privacy restores."""
+    hass.set_state(CoreState.not_running)
+    hass.states.async_set(FLAG, "on")
+    for script in ("camera_take_snapshot", "camera_record_clip"):
+        hass.states.async_set(f"script.{script}", "off")
+    hass.services.async_register("input_boolean", "turn_off", callback(
+        lambda call: hass.states.async_set(FLAG, "off")))
+    restored = async_mock_service(hass, "switch", "turn_on")
+    assert await async_setup_component(hass, "automation", {"automation": AUTOMATIONS})
+    return restored
+
+
+async def test_restart_during_a_clip_restores_privacy(hass, interrupted):
+    hass.states.async_set(PRIVACY, "off")
+    await hass.async_start()
+    await hass.async_block_till_done()
+    assert [c.data["entity_id"] for c in interrupted] == [[PRIVACY]]
+    assert hass.states.get(FLAG).state == "off"
+
+
+async def test_restart_with_the_camera_back_later(hass, interrupted):
+    hass.states.async_set(PRIVACY, "unavailable")
+    await hass.async_start()
+    await hass.async_block_till_done()
+    assert interrupted == []
+    assert hass.states.get(FLAG).state == "on"
+    hass.states.async_set(PRIVACY, "off")
+    await hass.async_block_till_done()
+    assert len(interrupted) == 1
+    assert hass.states.get(FLAG).state == "off"
+
+
+async def test_stopped_script_restores_privacy(hass, interrupted):
+    hass.states.async_set(PRIVACY, "off")
+    hass.states.async_set("script.camera_record_clip", "on")
+    await hass.async_start()
+    await hass.async_block_till_done()
+    assert interrupted == []  # a capture is running: it needs the camera
+    hass.states.async_set("script.camera_record_clip", "off")
+    await hass.async_block_till_done()
+    assert len(interrupted) == 1
+
+
+async def test_nothing_to_restore(hass, interrupted):
+    hass.states.async_set(FLAG, "off")
+    hass.states.async_set(PRIVACY, "off")
+    await hass.async_start()
+    await hass.async_block_till_done()
+    hass.states.async_set(PRIVACY, "on")
+    hass.states.async_set(PRIVACY, "off")
+    await hass.async_block_till_done()
+    assert interrupted == []

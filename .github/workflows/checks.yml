@@ -40,6 +40,17 @@ jobs:
       - run: python3 tests/check_config.py
       - run: python3 -m json.tool hacs.json > /dev/null
 
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install homeassistant==2026.12.2 "pytest-homeassistant[bluetooth]==2026.12.2"
+      # -p no:respx: Home Assistant installs its httpx alias before respx is imported
+      - run: pytest -q -p no:respx -o asyncio_mode=auto tests/test_scripts.py
+
   card:
     runs-on: ubuntu-latest
     steps:

@@ -1,4 +1,5 @@
-"""Consistency checks between dashboard.yaml, scripts.yaml, go2rtc.yaml and the README.
+"""Consistency checks between dashboard.yaml, scripts.yaml, automations.yaml, configuration.yaml, go2rtc.yaml
+and the README.
 
 Run: python3 tests/check_config.py   (needs PyYAML). Exit code 1 on the first list of problems.
 """
@@ -64,7 +65,7 @@ def main():
     paths = {v.get("path") for v in views}
 
     # every entity id used in the YAML files exists in the integration (or is listed in OTHER)
-    for name in ("dashboard.yaml", "scripts.yaml"):
+    for name in ("dashboard.yaml", "scripts.yaml", "automations.yaml"):
         text = (ROOT / name).read_text(encoding="utf-8")
         for eid in sorted(set(ENTITY_RE.findall(text))):
             domain, obj = eid.split(".", 1)
@@ -99,13 +100,22 @@ def main():
     if api.get("username") != "CHANGE_ME" or api.get("password") != "CHANGE_ME":
         problems.append("go2rtc.yaml: api credentials must stay CHANGE_ME and must not be removed")
 
-    # scripts that lift privacy mode use the shared flag, and the README tells how to create it
+    # scripts that lift privacy mode use the shared flag, and configuration.yaml creates it
     for name in ("camera_take_snapshot", "camera_record_clip"):
         text = yaml.safe_dump(scripts.get(name, {}))
         if "input_boolean.camera_privacy_to_restore" not in text:
             problems.append(f"scripts.yaml: {name} does not use the privacy flag")
-    if "camera_privacy_to_restore" not in readme:
-        problems.append("README.md: the input_boolean helper is not documented")
+    config = load("configuration.yaml")
+    if "camera_privacy_to_restore" not in config["input_boolean"]:
+        problems.append("configuration.yaml: the input_boolean helper is missing")
+    if "shell_command.camera_file_exists" not in yaml.safe_dump(scripts) or "camera_file_exists" not in config["shell_command"]:
+        problems.append("the shell_command of configuration.yaml and scripts.yaml don't match")
+
+    # one version everywhere: the card and the top of the changelog
+    card = re.search(r"PTT-CAMERA-CARD %c (\S+) ", (ROOT / "ptt-camera-card.js").read_text(encoding="utf-8"))
+    changelog = re.search(r"^## (\S+)", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.MULTILINE)
+    if not card or not changelog or card[1] != changelog[1]:
+        problems.append("ptt-camera-card.js and CHANGELOG.md don't have the same version")
 
     # files listed in the README exist
     for link in re.findall(r"\]\(([^)#:]+)\)", readme):

@@ -1,0 +1,13 @@
+# What the snapshot and clip scripts need, to merge into your configuration.yaml (if a key like `homeassistant:`
+# is already there, add the lines under it). Restart Home Assistant afterwards.
+homeassistant:
+  allowlist_external_dirs:
+  - /media/reolink
+
+input_boolean:
+  camera_privacy_to_restore:
+    name: Camera privacy to restore
+
+# Says "yes" when the snapshot or the clip really is on the disk
+shell_command:
+  camera_file_exists: sh -c 'test -s "$0" && echo yes || echo no' {{ file }}

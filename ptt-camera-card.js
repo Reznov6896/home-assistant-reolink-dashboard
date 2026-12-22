@@ -87,6 +87,7 @@ class VideoRTCPTT extends VideoRTC {
     onconnect() {
         if (!this.signer) return super.onconnect();
         if (!this.isConnected || this.ws || this.pc || this.signing) return false;
+        this.onMicState?.('connecting');   // no connection any more: the microphone reaches nobody
         this.signing = true;
         this.signer().then(url => {
             this.signing = false;
@@ -214,10 +215,11 @@ class PttCameraCard extends HTMLElement {
             const data = await this._hass.callWS({ type: 'auth/sign_path', path: '/api/webrtc/ws' });
             return 'ws' + this._hass.hassUrl(data.path).substring(4) + '&url=' + encodeURIComponent(this.config.url);
         };
-        video.onStreamError = (e) => { label.textContent = 'Stream unavailable'; help.textContent = String(e); };
+        video.onStreamError = (e) => { close(); label.textContent = 'Stream unavailable'; help.textContent = String(e); };
         frame.appendChild(video);
 
         video.onMicState = (state, err) => {
+            close();   // a new connection starts muted, even if the button is still held
             const [title, detail] = MESSAGES[state] || ['Microphone: ' + state, ''];
             label.textContent = title;
             help.textContent = detail || (err ? String(err) : '');
@@ -278,4 +280,4 @@ window.customCards.push({
     description: 'go2rtc WebRTC stream + hold-to-talk microphone.',
 });
 
-console.info('%c PTT-CAMERA-CARD %c 1.3.0 ', 'background:#d32f2f;color:#fff', '');
+console.info('%c PTT-CAMERA-CARD %c 1.4.0 ', 'background:#d32f2f;color:#fff', '');

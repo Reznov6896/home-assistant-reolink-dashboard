@@ -1,8 +1,8 @@
 # Camera dashboard scripts, to add to scripts.yaml.
 # camera_ptz_*: 250 ms pulse then Stop (the integration's PTZ buttons start a CONTINUOUS move).
 # camera_take_snapshot / camera_record_clip: manual capture; if privacy mode is on, it is lifted for the
-#   capture and restored (needs the input_boolean helper described below). Files go to /media/reolink
-#   (add it to allowlist_external_dirs).
+#   capture and restored. Files go to /media/reolink. They need the lines of configuration.yaml and the automation
+#   of automations.yaml. camera_record_file is only started by camera_record_clip.
 camera_ptz_up:
   alias: Camera - PTZ pulse up
   icon: mdi:arrow-up-bold
@@ -62,12 +62,8 @@ camera_ptz_right:
 
 # Snapshot and clip share privacy mode. The script that lifts it turns on
 # input_boolean.camera_privacy_to_restore; the LAST of the two to finish turns privacy mode back on
-# and clears the flag, so a snapshot taken during a clip doesn't cut it. A flag left on by an interrupted
-# script (restart, error) is cleared when a capture starts with privacy mode off and nothing else running.
-# Helper to create once (Settings > Devices & services > Helpers > Toggle), or in configuration.yaml:
-#   input_boolean:
-#     camera_privacy_to_restore:
-#       name: Camera privacy to restore
+# and clears the flag, so a snapshot taken during a clip doesn't cut it. If a script is interrupted (Home
+# Assistant restarted, script stopped) or the camera is unreachable at the end, the automation does it instead.
 camera_take_snapshot:
   alias: Camera - take snapshot
   icon: mdi:camera
@@ -77,11 +73,6 @@ camera_take_snapshot:
     was_private: "{{ is_state('switch.living_room_privacy_mode', 'on') }}"
     file: "/media/reolink/photo_{{ now().strftime('%Y%m%d_%H%M%S') }}.jpg"
   sequence:
-  - if: "{{ not was_private and not is_state('script.camera_record_clip', 'on') }}"
-    then:
-    - action: input_boolean.turn_off
-      target:
-        entity_id: input_boolean.camera_privacy_to_restore
   - if: "{{ was_private }}"
     then:
     - action: input_boolean.turn_on
@@ -101,12 +92,10 @@ camera_take_snapshot:
       entity_id: camera.living_room_snapshots_clear
     data:
       filename: "{{ file }}"
-  - action: persistent_notification.create
-    data:
-      title: Camera
-      message: "Snapshot saved: {{ file }}"
-  # last step, so each script checks the other one as late as possible
-  - if: "{{ not is_state('script.camera_record_clip', 'on') }}"
+  # switch unavailable: the flag stays on, and the automation finishes the job when the camera is back
+  - if: >-
+      {{ not is_state('script.camera_record_clip', 'on')
+         and states('switch.living_room_privacy_mode') in ['on', 'off'] }}
     then:
     - if: "{{ is_state('input_boolean.camera_privacy_to_restore', 'on') }}"
       then:
@@ -116,6 +105,18 @@ camera_take_snapshot:
     - action: input_boolean.turn_off
       target:
         entity_id: input_boolean.camera_privacy_to_restore
+  # Home Assistant reports no error when the camera is unavailable or answers without an image: look at the file
+  - action: shell_command.camera_file_exists
+    continue_on_error: true
+    data:
+      file: "{{ file }}"
+    response_variable: check
+  - action: persistent_notification.create
+    data:
+      title: Camera
+      message: >-
+        {{ 'Snapshot saved: ' ~ file if (check | default({}, true)).get('stdout') == 'yes'
+           else 'Snapshot failed, no file saved' }}
 camera_record_clip:
   alias: Camera - record 2 minutes
   icon: mdi:record-rec
@@ -125,11 +126,6 @@ camera_record_clip:
     was_private: "{{ is_state('switch.living_room_privacy_mode', 'on') }}"
     file: "/media/reolink/video_{{ now().strftime('%Y%m%d_%H%M%S') }}.mp4"
   sequence:
-  - if: "{{ not was_private and not is_state('script.camera_take_snapshot', 'on') }}"
-    then:
-    - action: input_boolean.turn_off
-      target:
-        entity_id: input_boolean.camera_privacy_to_restore
   - if: "{{ was_private }}"
     then:
     - action: input_boolean.turn_on
@@ -144,19 +140,29 @@ camera_record_clip:
     # RTSP can take up to ~30 s to answer after wake-up; recording too early can hang camera.record
     - delay:
         seconds: 25
-  - action: camera.record
-    continue_on_error: true
+  # camera.record never returns if the stream sends nothing: it runs in its own script, with a time limit
+  - action: script.turn_off   # one left by a clip that was stopped halfway
     target:
-      entity_id: camera.living_room_clear
-    data:
-      filename: "{{ file }}"
-      duration: 120
-  - action: persistent_notification.create
-    data:
-      title: Camera
-      message: "Clip saved: {{ file }}"
-  # last step, so each script checks the other one as late as possible
-  - if: "{{ not is_state('script.camera_take_snapshot', 'on') }}"
+      entity_id: script.camera_record_file
+  - parallel:
+    - wait_for_trigger:
+      - trigger: event
+        event_type: camera_clip_done
+      timeout:
+        minutes: 3
+    - action: script.turn_on
+      target:
+        entity_id: script.camera_record_file
+      data:
+        variables:
+          file: "{{ file }}"
+  - action: script.turn_off
+    target:
+      entity_id: script.camera_record_file
+  # switch unavailable: the flag stays on, and the automation finishes the job when the camera is back
+  - if: >-
+      {{ not is_state('script.camera_take_snapshot', 'on')
+         and states('switch.living_room_privacy_mode') in ['on', 'off'] }}
     then:
     - if: "{{ is_state('input_boolean.camera_privacy_to_restore', 'on') }}"
       then:
@@ -166,3 +172,29 @@ camera_record_clip:
     - action: input_boolean.turn_off
       target:
         entity_id: input_boolean.camera_privacy_to_restore
+  - action: shell_command.camera_file_exists
+    continue_on_error: true
+    data:
+      file: "{{ file }}"
+    response_variable: check
+  - action: persistent_notification.create
+    data:
+      title: Camera
+      message: >-
+        {{ 'Clip saved: ' ~ file if (check | default({}, true)).get('stdout') == 'yes'
+           else 'Clip failed, no file saved' }}
+# started by camera_record_clip, not from the dashboard
+camera_record_file:
+  alias: Camera - record to a file
+  icon: mdi:record-rec
+  mode: single
+  max_exceeded: silent
+  sequence:
+  - action: camera.record
+    continue_on_error: true
+    target:
+      entity_id: camera.living_room_clear
+    data:
+      filename: "{{ file }}"
+      duration: 120
+  - event: camera_clip_done
