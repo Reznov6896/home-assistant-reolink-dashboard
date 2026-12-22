@@ -238,6 +238,10 @@ class PttCameraCard extends HTMLElement {
             onair.classList.remove('on');
         };
         button.addEventListener('pointerdown', open);
+        // keyboard: hold Space or Enter
+        const key = (fn) => (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) fn(e); };
+        button.addEventListener('keydown', key(open));
+        button.addEventListener('keyup', key(close));
         // a long press on Android opens the context menu, which cancels the pointer and cuts the talk
         button.addEventListener('contextmenu', e => e.preventDefault());
         // Every exit path mutes the microphone: release, leaving the button, lost pointer,

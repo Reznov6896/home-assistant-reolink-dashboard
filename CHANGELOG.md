@@ -6,6 +6,7 @@
 - The clip script no longer hangs when the camera's stream sends nothing. It gives up after 3 minutes, says the clip failed and restores privacy mode.
 - The notifications say "saved" only when the file is on the disk and isn't empty. Before, a camera that was unavailable or gave no image was reported as saved.
 - Push-to-talk card: "MIC ON" goes away as soon as the connection drops. It could stay on screen while the microphone was already cut.
+- Push-to-talk card: works with the keyboard too, hold Space or Enter.
 - Demo page for the card, no camera needed.
 
 When you update, copy the whole `scripts.yaml` (there is a seventh script, `camera_record_file`), add the `shell_command` of `configuration.yaml` to yours and restart, then add `automations.yaml`. Without the `shell_command`, the snapshot and clip scripts work but end with an error instead of the notification.

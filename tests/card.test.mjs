@@ -307,6 +307,16 @@ test('the button talks only while held, and page-level listeners follow the card
     button.fire('pointerleave');
     assert.equal(t.enabled, false);
 
+    button.fire('keydown', { key: 'a' });
+    assert.equal(t.enabled, false);
+    for (const key of [' ', 'Enter']) {
+        button.fire('keydown', { key });
+        button.fire('keydown', { key, repeat: true });
+        assert.equal(t.enabled, true, 'held with the keyboard');
+        button.fire('keyup', { key });
+        assert.equal(t.enabled, false);
+    }
+
     button.fire('pointerdown');
     document.hidden = true;
     document.fire('visibilitychange');
