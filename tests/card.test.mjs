@@ -332,3 +332,12 @@ test('the button talks only while held, and page-level listeners follow the card
     assert.equal(document.count('visibilitychange'), 1, 'and added back when it returns');
     c.disconnectedCallback();
 });
+
+test('a microphone unplugged while the card is open is reported', async () => {
+    const t = fakeTrack();
+    withMicrophone(async () => ({ getTracks: () => [t] }));
+    const v = player();
+    await offer(v);
+    t.onended?.();
+    assert.equal(v.states.at(-1), 'no-track');
+});

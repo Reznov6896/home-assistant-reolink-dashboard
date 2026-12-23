@@ -3,6 +3,7 @@ The camera is a fake one; the shell command that looks for the file is the real 
 
 import asyncio
 import re
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -10,10 +11,12 @@ import yaml
 from homeassistant.core import CoreState, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_mock_service
 
 ROOT = Path(__file__).parent.parent
-TEXT = re.sub(r"\b(seconds|minutes): \d+", "seconds: 0.05",  # no real waiting
+TEXT = re.sub(r"\b(seconds|minutes|wake_up): \d+",  # no real waiting
+              lambda m: f"{m[1].replace('minutes', 'seconds')}: 0.05",
               (ROOT / "scripts.yaml").read_text(encoding="utf-8"))
 AUTOMATIONS = yaml.safe_load((ROOT / "automations.yaml").read_text(encoding="utf-8"))
 SHELL = yaml.safe_load((ROOT / "configuration.yaml").read_text(encoding="utf-8"))["shell_command"]
@@ -32,11 +35,12 @@ def config_folder(hass, tmp_path):
 
 @pytest.fixture
 def run(hass, tmp_path):
-    async def _run(script, service, camera, action, privacy_at_the_end="off"):
-        """Starts in privacy mode; returns the messages and the privacy restores."""
-        hass.states.async_set(PRIVACY, "on")
+    async def _run(script, service, camera, action, privacy_at_the_end="off", privacy="on", camera_state="idle",
+                   meanwhile=None):
+        """Starts in privacy mode unless told otherwise; returns the messages and the privacy restores."""
+        hass.states.async_set(PRIVACY, privacy)
         hass.states.async_set(FLAG, "off")
-        hass.states.async_set(camera, "idle")
+        hass.states.async_set(camera, camera_state)
 
         async def capture(call):
             await action(tmp_path / Path(call.data["filename"]).name)
@@ -52,6 +56,8 @@ def run(hass, tmp_path):
         assert await async_setup_component(hass, "shell_command", {"shell_command": SHELL})
         scripts = yaml.safe_load(TEXT.replace("/media/reolink", str(tmp_path)))
         assert await async_setup_component(hass, "script", {"script": scripts})
+        if meanwhile:
+            hass.async_create_task(meanwhile())
         async with asyncio.timeout(10):
             await hass.services.async_call("script", script, blocking=True)
         return [n.data["message"] for n in notes], restored
@@ -170,3 +176,40 @@ async def test_nothing_to_restore(hass, interrupted):
     hass.states.async_set(PRIVACY, "off")
     await hass.async_block_till_done()
     assert interrupted == []
+
+
+@CASES
+async def test_capture_waits_for_a_camera_that_just_came_back(hass, tmp_path, run, script, service, camera, word):
+    """Privacy mode was lifted by hand, or by the other script: this one has nothing to lift, the camera still wakes up."""
+    seen = []
+
+    async def capture(path):
+        state = hass.states.get(camera)
+        seen.append((state.state, dt_util.utcnow() - state.last_changed >= timedelta(seconds=0.05)))  # wake_up
+        await _writes(path)
+
+    async def wake_up():
+        await asyncio.sleep(0.02)
+        hass.states.async_set(camera, "idle")
+
+    notes, _ = await run(script, service, camera, capture, privacy="off", camera_state="unavailable", meanwhile=wake_up)
+    assert seen == [("idle", True)]
+    assert notes[0].startswith(f"{word} saved")
+
+
+@pytest.mark.parametrize("direction", ["up", "down", "left", "right"])
+async def test_stop_is_sent_even_if_the_move_reports_an_error(hass, direction):
+    """The camera can move with only its answer lost: without Stop it goes on to the end stop."""
+    pressed = []
+
+    @callback
+    def press(call):
+        pressed.append(call.data["entity_id"][0])
+        if len(pressed) == 1:
+            raise HomeAssistantError("timeout")
+
+    hass.services.async_register("button", "press", press)
+    scripts = yaml.safe_load(TEXT)
+    assert await async_setup_component(hass, "script", {"script": scripts})
+    await hass.services.async_call("script", f"camera_ptz_{direction}", blocking=True)
+    assert pressed == [f"button.living_room_ptz_{direction}", "button.living_room_ptz_stop"]

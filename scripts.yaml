@@ -10,6 +10,7 @@ camera_ptz_up:
   max_exceeded: silent
   sequence:
   - action: button.press
+    continue_on_error: true   # the camera may move with only its answer lost: always send Stop
     target:
       entity_id: button.living_room_ptz_up
   - delay:
@@ -24,6 +25,7 @@ camera_ptz_down:
   max_exceeded: silent
   sequence:
   - action: button.press
+    continue_on_error: true   # the camera may move with only its answer lost: always send Stop
     target:
       entity_id: button.living_room_ptz_down
   - delay:
@@ -38,6 +40,7 @@ camera_ptz_left:
   max_exceeded: silent
   sequence:
   - action: button.press
+    continue_on_error: true   # the camera may move with only its answer lost: always send Stop
     target:
       entity_id: button.living_room_ptz_left
   - delay:
@@ -52,6 +55,7 @@ camera_ptz_right:
   max_exceeded: silent
   sequence:
   - action: button.press
+    continue_on_error: true   # the camera may move with only its answer lost: always send Stop
     target:
       entity_id: button.living_room_ptz_right
   - delay:
@@ -72,6 +76,7 @@ camera_take_snapshot:
   variables:
     was_private: "{{ is_state('switch.living_room_privacy_mode', 'on') }}"
     file: "/media/reolink/photo_{{ now().strftime('%Y%m%d_%H%M%S') }}.jpg"
+    wake_up: 10   # seconds between the camera's return and the snapshot
   sequence:
   - if: "{{ was_private }}"
     then:
@@ -81,11 +86,14 @@ camera_take_snapshot:
     - action: switch.turn_off
       target:
         entity_id: switch.living_room_privacy_mode
-    - wait_template: "{{ states('camera.living_room_snapshots_clear') not in ['unavailable', 'unknown'] }}"
-      timeout:
-        seconds: 45
-    - delay:
-        seconds: 10
+  # also when privacy mode has just been lifted by hand or by the other script: the camera is still waking up
+  - wait_template: "{{ states('camera.living_room_snapshots_clear') not in ['unavailable', 'unknown'] }}"
+    timeout:
+      seconds: 45
+  - delay:
+      seconds: >-
+        {{ wake_up if was_private
+           else [wake_up - now().timestamp() + as_timestamp(states.camera.living_room_snapshots_clear.last_changed, 0), 0] | max }}
   - action: camera.snapshot
     continue_on_error: true
     target:
@@ -125,6 +133,7 @@ camera_record_clip:
   variables:
     was_private: "{{ is_state('switch.living_room_privacy_mode', 'on') }}"
     file: "/media/reolink/video_{{ now().strftime('%Y%m%d_%H%M%S') }}.mp4"
+    wake_up: 25   # seconds between the camera's return and the recording
   sequence:
   - if: "{{ was_private }}"
     then:
@@ -134,12 +143,15 @@ camera_record_clip:
     - action: switch.turn_off
       target:
         entity_id: switch.living_room_privacy_mode
-    - wait_template: "{{ states('camera.living_room_clear') not in ['unavailable', 'unknown'] }}"
-      timeout:
-        seconds: 60
-    # RTSP can take up to ~30 s to answer after wake-up; recording too early can hang camera.record
-    - delay:
-        seconds: 25
+  # also when privacy mode has just been lifted by hand or by the other script: the camera is still waking up
+  - wait_template: "{{ states('camera.living_room_clear') not in ['unavailable', 'unknown'] }}"
+    timeout:
+      seconds: 60
+  # RTSP can take up to ~30 s to answer after wake-up; recording too early can hang camera.record
+  - delay:
+      seconds: >-
+        {{ wake_up if was_private
+           else [wake_up - now().timestamp() + as_timestamp(states.camera.living_room_clear.last_changed, 0), 0] | max }}
   # camera.record never returns if the stream sends nothing: it runs in its own script, with a time limit
   - action: script.turn_off   # one left by a clip that was stopped halfway
     target:

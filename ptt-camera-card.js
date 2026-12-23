@@ -57,6 +57,7 @@ class VideoRTCPTT extends VideoRTC {
                     }
                     stream.getTracks().forEach(track => {
                         track.enabled = false;                       // muted by default
+                        track.onended = () => this.onMicState?.('no-track');   // unplugged
                         this.micTracks.push(track);
                         pc.addTransceiver(track, { direction: 'sendonly' });
                     });
