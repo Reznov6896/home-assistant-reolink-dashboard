@@ -34,8 +34,8 @@ On a phone, long tile names wrap onto two lines instead of being cut (needs card
 
 ## Requirements
 
-- Home Assistant with the core [Reolink integration](https://www.home-assistant.io/integrations/reolink/) (running on 2026.12.2 here)
-- [go2rtc](https://github.com/AlexxIT/go2rtc) running standalone (1.11.0 here)
+- Home Assistant with the core [Reolink integration](https://www.home-assistant.io/integrations/reolink/) (tested on 2026.12.2)
+- [go2rtc](https://github.com/AlexxIT/go2rtc) running standalone (tested with 1.11.0)
 - [WebRTC Camera](https://github.com/AlexxIT/WebRTC) 3.6.1, which serves the `video-rtc.js` player the card builds on
 - HTTPS access to Home Assistant: browsers only give the microphone to a secure page
 - Optional: [card-mod](https://github.com/thomasloven/lovelace-card-mod), to centre the title, hide the blank cells of the PTZ pad and wrap tile names on a phone
@@ -51,15 +51,15 @@ On a phone, long tile names wrap onto two lines instead of being cut (needs card
 | [`ptt-camera-card.js`](ptt-camera-card.js) | push-to-talk card |
 | [`go2rtc.yaml`](go2rtc.yaml) | go2rtc stream with backchannel |
 
-1. **Camera**: enable RTSP in the camera's network settings (Reolink app or web UI), if it's off.
-2. **go2rtc**: one stream, two sources on the camera's sub stream, the second one carrying the audio backchannel. Copy [`go2rtc.yaml`](go2rtc.yaml) and replace `USER`, `PASSWORD`, `CAMERA_IP`, `SERVER_IP` and both `CHANGE_ME`.
-3. **WebRTC Camera**: install it (HACS) and, when adding the integration, give it the URL of your go2rtc (for example `http://SERVER_IP:1984`). The card signs its connection through this integration.
-4. **Reolink integration**: enable the disabled-by-default entities *Clear* and *Snapshots clear* (used for captures). If your device isn't named `Living room`, change the prefix in the three files, for example `sed -i 's/living_room_/front_yard_/g' dashboard.yaml scripts.yaml automations.yaml`, and the go2rtc stream name (`url:` of the card).
-5. **Card**: either copy [`ptt-camera-card.js`](ptt-camera-card.js) to `/config/www/` and add `/local/ptt-camera-card.js` as a dashboard resource (JavaScript module), or add this repository to HACS as a custom repository of type *Dashboard*. HACS serves it as `/hacsfiles/home-assistant-reolink-dashboard/ptt-camera-card.js` and registers the resource itself, unless your resources are managed in YAML.
-6. **Configuration**: create the folder `/media/reolink`, merge [`configuration.yaml`](configuration.yaml) into yours (media folder, helper, file check), then restart Home Assistant. If you already made the helper in the UI, skip the `input_boolean` part.
-7. **Scripts**: add [`scripts.yaml`](scripts.yaml) to your scripts.
-8. **Automation**: add [`automations.yaml`](automations.yaml) to your automations. Without it, a restart in the middle of a capture leaves the camera on.
-9. **Dashboard**: [`dashboard.yaml`](dashboard.yaml) is a complete YAML-mode dashboard. Register it as its own dashboard, or copy its two views under `views:` of yours. Replace `/lovelace/` in the two `navigation_path` lines with your dashboard path. Remove the door sensor tile, or point it at your own sensor.
+1. Camera: enable RTSP in the camera's network settings (Reolink app or web UI), if it's off.
+2. go2rtc: one stream, two sources on the camera's sub stream, the second one carrying the audio backchannel. Copy [`go2rtc.yaml`](go2rtc.yaml) and replace `USER`, `PASSWORD`, `CAMERA_IP`, `SERVER_IP` and both `CHANGE_ME`.
+3. WebRTC Camera: install it (HACS) and, when adding the integration, give it the URL of your go2rtc (for example `http://SERVER_IP:1984`). The card signs its connection through this integration.
+4. Reolink integration: enable the disabled-by-default entities *Clear* and *Snapshots clear* (used for captures). If your device isn't named `Living room`, change the prefix in the three files, for example `sed -i 's/living_room_/front_yard_/g' dashboard.yaml scripts.yaml automations.yaml`, and the go2rtc stream name (`url:` of the card).
+5. Card: either copy [`ptt-camera-card.js`](ptt-camera-card.js) to `/config/www/` and add `/local/ptt-camera-card.js` as a dashboard resource (JavaScript module), or add this repository to HACS as a custom repository of type *Dashboard*. HACS serves it as `/hacsfiles/home-assistant-reolink-dashboard/ptt-camera-card.js` and registers the resource itself, unless your resources are managed in YAML.
+6. Configuration: create the folder `/media/reolink`, merge [`configuration.yaml`](configuration.yaml) into yours (media folder, helper, file check), then restart Home Assistant. If you already made the helper in the UI, skip the `input_boolean` part.
+7. Scripts: add [`scripts.yaml`](scripts.yaml) to your scripts.
+8. Automation: add [`automations.yaml`](automations.yaml) to your automations. Without it, a restart in the middle of a capture leaves the camera on.
+9. Dashboard: [`dashboard.yaml`](dashboard.yaml) is a complete YAML-mode dashboard. Register it as its own dashboard, or copy its two views under `views:` of yours. Replace `/lovelace/` in the two `navigation_path` lines with your dashboard path. Remove the door sensor tile, or point it at your own sensor.
 
 ## Compatibility and limits
 
@@ -67,24 +67,24 @@ On a phone, long tile names wrap onto two lines instead of being cut (needs card
 - The changes since 1.3.0 are covered by the tests, with a fake camera. They haven't been run on the camera yet.
 - Other Reolink PTZ cameras use the same entity names when they have the feature. A tile for a feature your camera lacks shows a warning instead: remove it. Not tested on other models.
 - Dual-lens cameras and NVR channels get other entity names (the integration adds `lens 0` / `lens 1`), so the files need editing there.
-- The card relies on WebRTC Camera's `video-rtc.js`. It runs on 3.6.1. Version 3.7.1 keeps the methods the card overrides (`createOffer`, `onconnect`, `ondisconnect`, `oninit`), checked in its source but not run here.
+- The card relies on WebRTC Camera's `video-rtc.js`. It runs on 3.6.1. Version 3.7.1 keeps the methods the card overrides (`createOffer`, `onconnect`, `ondisconnect`, `oninit`), checked in its source but not run.
 - Over plain `http://` browsers don't expose the microphone; the card says so instead of failing silently.
 - Privacy mode is not restored if the server loses power during a capture: Home Assistant only saves the state of helpers every 15 minutes and when it stops normally.
 - After a stream that sent nothing, the next clip can fail too, until Home Assistant lets go of the dead recording. The notification says so.
 
 ## Stream setup
 
-Reolink cameras accept a limited number of simultaneous connections ([integration docs](https://www.home-assistant.io/integrations/reolink/)). When Home Assistant and a relay both opened streams, both sides timed out at the same time, in a loop. Symptom to recognise: `Error demuxing stream` in Home Assistant and `i/o timeout` in go2rtc **at the same time**.
+Reolink cameras accept a limited number of simultaneous connections ([integration docs](https://www.home-assistant.io/integrations/reolink/)). With Home Assistant and a relay both opening streams, both sides can time out at the same time, in a loop. Symptom to recognise: `Error demuxing stream` in Home Assistant and `i/o timeout` in go2rtc **at the same time**.
 
-- **Few RTSP clients**: the fullscreen view and the microphone go through go2rtc. The preview uses the integration's own stream, and the main stream is only opened for captures. If you also run Frigate, point it at go2rtc's RTSP restream instead of the camera.
-- **Sub stream for live view**, `h264Preview_01_sub` (explicit H.264). Measured through go2rtc (10 s sample, Oct 2026):
+- Few RTSP clients: the fullscreen view and the microphone go through go2rtc. The preview uses the integration's own stream, and the main stream is only opened for captures. If you also run Frigate, point it at go2rtc's RTSP restream instead of the camera.
+- Sub stream for live view, `h264Preview_01_sub` (explicit H.264). Measured through go2rtc (10 s sample, Oct 2026):
 
   | Codec | Resolution | Frame rate | Bit rate |
   | --- | --- | --- | --- |
   | H.264 High | 896 × 512 | 15 fps | ~300 kbit/s |
 
-- **Main stream for captures only** (measured on a test clip: H.264 2560 × 1440 + AAC): snapshot from the HTTP snapshot endpoint, 2-minute clip from the *Clear* stream.
-- **Wake-up delay**: leaving privacy mode, the camera reopens its API then its streams (6 s measured for the API, up to ~30 s for streams). The capture scripts wait for the entity, then a bit more, before capturing.
+- Main stream for captures only (measured on a test clip: H.264 2560 × 1440 + AAC): snapshot from the HTTP snapshot endpoint, 2-minute clip from the *Clear* stream.
+- Wake-up delay: leaving privacy mode, the camera reopens its API then its streams (6 s measured for the API, up to ~30 s for streams). The capture scripts wait for the entity, then a bit more, before capturing.
 
 ## PTZ pulses
 
@@ -118,7 +118,7 @@ type: custom:ptt-camera-card
 url: living_room   # go2rtc stream name, the one with the backchannel source
 ```
 
-Home Assistant 2026.12 also has two-way audio for camera entities, as a Labs preview feature that needs HTTPS and WebRTC, and the Reolink integration declares it for cameras that support it on the RTSP protocol. I haven't tried it on this camera. The card doesn't depend on it.
+Home Assistant 2026.12 also has two-way audio for camera entities, as a Labs preview feature that needs HTTPS and WebRTC, and the Reolink integration declares it for cameras that support it on the RTSP protocol. Not tried on the E1 Pro. The card doesn't depend on it.
 
 ### Try the card without a camera
 
@@ -127,14 +127,14 @@ Run `python3 -m http.server` in this folder and open `http://localhost:8000/demo
 ## Local only
 
 - The camera is controlled through its local HTTP API (the integration's).
-- It works with P2P disabled in the camera and Reolink's domains blocked at the DNS.
+- The dashboard works with P2P disabled in the camera, the camera clock synced to a local NTP server and Reolink's domains blocked at the DNS (AdGuard Home).
 - Recordings stay on the server.
 
 ## Notes
 
-- **Privacy mode shuts down the camera's API and streams**: almost every entity of the camera becomes `unavailable` (the integration docs say so too) and the logs fill with demux/timeout errors. Not a failure; check the switch first.
-- **go2rtc's API echoes its source URLs, camera password included**, to any client. Set `api.username`/`password` before exposing port 1984, and test from another machine (local requests bypass auth by default).
-- **go2rtc warnings contain the full source URL**, and Home Assistant copies them into its log. A filter drops only the lines with credentials; a filter applies to one exact logger, so add one line per camera entity:
+- Privacy mode shuts down the camera's API and streams: almost every entity of the camera becomes `unavailable` (the integration docs say so too) and the logs fill with demux/timeout errors. Not a failure; check the switch first.
+- go2rtc's API echoes its source URLs, camera password included, to any client. Set `api.username`/`password` before exposing port 1984, and test from another machine (local requests bypass auth by default).
+- go2rtc warnings contain the full source URL, and Home Assistant copies them into its log. A filter drops only the lines with credentials; a filter applies to one exact logger, so add one line per camera entity:
 
   ```yaml
   logger:
