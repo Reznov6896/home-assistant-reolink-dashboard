@@ -87,11 +87,11 @@ Reolink cameras accept a limited number of simultaneous connections ([integratio
 
 ## PTZ pulses
 
-The integration's PTZ buttons start a **continuous** move until Stop or the end stop. Each arrow calls a script: move, 250 ms, Stop, which matches a short tap in the official app. Change `milliseconds` in the four scripts for a bigger or smaller step.
+The integration's PTZ buttons start a **continuous** move until Stop or the end stop. Each arrow calls a script: move, 250 ms, Stop (sent even if the move reports an error), which matches a short tap in the official app. Change `milliseconds` in the four scripts for a bigger or smaller step.
 
 ## Snapshot and clip
 
-Both scripts lift privacy mode if it's on, wait for the camera, capture to `/media/reolink`, then put privacy mode back. They share `input_boolean.camera_privacy_to_restore`: the script that lifts privacy mode turns it on, and the last of the two to finish restores privacy mode. So a snapshot taken during a clip doesn't put privacy mode back and cut the clip.
+Both scripts lift privacy mode if it's on, wait until the camera has been back for a few seconds (also when you lifted privacy mode by hand just before), capture to `/media/reolink`, then put privacy mode back. They share `input_boolean.camera_privacy_to_restore`: the script that lifts privacy mode turns it on, and the last of the two to finish restores privacy mode. So a snapshot taken during a clip doesn't put privacy mode back and cut the clip.
 
 If Home Assistant restarts during a capture, or the camera is unreachable at the end, the helper is still on. The automation sees it and restores privacy mode as soon as the camera answers.
 
@@ -110,7 +110,7 @@ WebRTC Camera 3.6.1 opens the microphone as soon as the card is displayed and ke
 - keeps the microphone working when the card comes back within the 5 s VideoRTC waits before closing (dashboard re-render, tab hidden then shown), and only releases it on the real disconnection;
 - signs a fresh stream URL on every reconnection (signed URLs expire after 30 s);
 - forces WebRTC (the microphone doesn't exist in the MSE fallback);
-- reports the failure on screen (insecure context, permission denied, no input device) instead of failing silently.
+- reports the failure on screen (insecure context, permission denied, no input device, microphone unplugged) instead of failing silently.
 
 ```yaml
 type: custom:ptt-camera-card
@@ -125,8 +125,8 @@ Run `python3 -m http.server` in this folder and open `http://localhost:8000/demo
 
 ## Local only
 
-- The camera is controlled through its local HTTP API (the integration's). P2P is disabled on mine.
-- On my network, the time comes from a local NTP server and Reolink domains are blocked at the DNS (AdGuard Home).
+- The camera is controlled through its local HTTP API (the integration's).
+- It works with P2P disabled in the camera and Reolink's domains blocked at the DNS.
 - Recordings stay on the server.
 
 ## Notes
