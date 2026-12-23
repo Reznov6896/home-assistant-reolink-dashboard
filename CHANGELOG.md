@@ -6,7 +6,7 @@
 - The clip script no longer hangs when the camera's stream sends nothing. It gives up after 3 minutes, says the clip failed and restores privacy mode.
 - The notifications say "saved" only when the file is on the disk and isn't empty. Before, a camera that was unavailable or gave no image was reported as saved.
 - A snapshot or clip asked right after privacy mode was lifted waits for the camera. It used to start too early and fail.
-- PTZ: Stop is always sent, even if the camera answers the move with an error. Before, it could go on to the end stop.
+- PTZ: Stop is sent even if the camera answers the move with an error. Before, it could go on to the end stop.
 - Push-to-talk card: "MIC ON" goes away as soon as the connection drops. It could stay on screen while the microphone was already cut.
 - Push-to-talk card: works with the keyboard too, hold Space or Enter. An unplugged microphone is reported.
 - Demo page for the card, no camera needed.

@@ -64,6 +64,7 @@ On a phone, long tile names wrap onto two lines instead of being cut (needs card
 ## Compatibility and limits
 
 - Tested with one camera: a Reolink E1 Pro (indoor PTZ, the integration shows it as `E Series E330`), firmware v3.1.0.4417.
+- The changes since 1.3.0 are covered by the tests, with a fake camera. They haven't been run on the camera yet.
 - Other Reolink PTZ cameras use the same entity names when they have the feature. A tile for a feature your camera lacks shows a warning instead: remove it. Not tested on other models.
 - Dual-lens cameras and NVR channels get other entity names (the integration adds `lens 0` / `lens 1`), so the files need editing there.
 - The card relies on WebRTC Camera's `video-rtc.js`. It runs on 3.6.1. Version 3.7.1 keeps the methods the card overrides (`createOffer`, `onconnect`, `ondisconnect`, `oninit`), checked in its source but not run here.
