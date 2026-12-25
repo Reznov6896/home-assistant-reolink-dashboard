@@ -10,7 +10,6 @@
 - Push-to-talk card: "MIC ON" goes away as soon as the connection drops. It could stay on screen while the microphone was already cut.
 - Push-to-talk card: works with the keyboard too, hold Space or Enter. An unplugged microphone is reported.
 - Demo page for the card, no camera needed.
-
 - The scripts, the automation and the few settings they need load with one line in `configuration.yaml` instead of four blocks to paste.
 
 When you update from 1.3.0: remove the six `camera_*` scripts from your `scripts.yaml`, then follow step 6 of the installation. If you made the helper `input_boolean.camera_privacy_to_restore` in the UI, delete it first, the package brings its own. Copy the new card, or update it in HACS.
