@@ -12,6 +12,7 @@
 - Push-to-talk card: "MIC ON" goes away as soon as the connection drops. It could stay on screen while the microphone was already cut.
 - Push-to-talk card: works with the keyboard too, hold Space or Enter. An unplugged microphone is reported.
 - Push-to-talk card: changing `url` switches to the other stream, it kept the first one until the page was reloaded. Added from the card picker, it starts with `url: living_room` instead of an error.
+- Installation: which version of WebRTC Camera to pick in HACS (3.6.1).
 - Demo page for the card, no camera needed.
 - The README says which language the entity names must be in, with [the list](docs/entities.md), and what still leaves your network. The long notes moved to [docs/notes.md](docs/notes.md).
 - The scripts, the automation and the few settings they need load with one line in `configuration.yaml` instead of four blocks to paste.

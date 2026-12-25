@@ -22,8 +22,6 @@ WebRTC Camera 3.6.1 opens the microphone as soon as the card is displayed and ke
 - forces WebRTC (the microphone doesn't exist in the MSE fallback);
 - reports the failure on screen (insecure context, permission denied, no input device, microphone unplugged) instead of failing silently.
 
-Home Assistant 2026.12 also has two-way audio for camera entities, as a Labs preview feature that needs HTTPS and WebRTC, and the Reolink integration declares it for cameras that support it on the RTSP protocol. Not tried on the E1 Pro. The card doesn't depend on it.
-
 ## Stream setup
 
 Reolink cameras accept a limited number of simultaneous connections ([integration docs](https://www.home-assistant.io/integrations/reolink/)). With Home Assistant and a relay both opening streams, both sides can time out at the same time, in a loop. Symptom to recognise: `Error demuxing stream` in Home Assistant and `i/o timeout` in go2rtc **at the same time**.

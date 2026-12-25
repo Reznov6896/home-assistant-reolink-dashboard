@@ -10,6 +10,8 @@ You get a card, a dashboard and a package of scripts. The dashboard needs a Reol
 
 Hold the button to talk through the camera, release it to mute. The microphone is muted when the page opens, and on every way out: release, finger leaving the button, tab hidden, page closed. If the browser has no microphone to give, the card says why.
 
+Home Assistant 2026.12 has two-way audio of its own for camera entities, as a preview feature under Settings > System > Labs. It needs HTTPS and WebRTC, and the Reolink integration offers it for cameras that support it over RTSP. I haven't tried it with the E1 Pro. Have a look at it before you install this card, it may be all you need.
+
 It works without the rest of this repo. It uses no Reolink entity, only a go2rtc stream with an audio backchannel, but I only tried it with the E1 Pro. For the card alone, do steps 3 to 5 of the [installation](#installation), open Home Assistant over HTTPS, and add:
 
 ```yaml
@@ -60,7 +62,9 @@ On a phone, long tile names wrap onto two lines instead of being cut (needs card
 
    Then enable the entities *Clear* and *Snapshots clear*, off by default. The captures use them.
 3. go2rtc: add the stream of [`go2rtc.yaml`](go2rtc.yaml) and replace `USER`, `PASSWORD`, `CAMERA_IP`, `SERVER_IP` and both `CHANGE_ME`. It has two sources, the second one carries the microphone.
-4. WebRTC Camera: install it from HACS and give it the address of your go2rtc, with the username and password you chose in step 3: `http://USERNAME:PASSWORD@SERVER_IP:1984`. Without them go2rtc answers 401 and WebRTC Camera says it can't connect. Use only letters and digits, they are part of an address. If Home Assistant reaches go2rtc on `http://localhost:1984` (same machine, both on the host network), give that instead, it needs no password.
+4. WebRTC Camera: install version 3.6.1 from HACS, the only one I ran the card with. In the download window, open *Need a different version?* and pick `v3.6.1` under *Release*. If you already have a newer one, *Redownload* in the menu of its page opens the same window. HACS then offers 3.7.1 as an update, see [the limits](#compatibility-and-limits).
+
+   Then give it the address of your go2rtc, with the username and password you chose in step 3: `http://USERNAME:PASSWORD@SERVER_IP:1984`. Without them go2rtc answers 401 and WebRTC Camera says it can't connect. Use only letters and digits, they are part of an address. If Home Assistant reaches go2rtc on `http://localhost:1984` (same machine, both on the host network), give that instead, it needs no password.
 
    Home Assistant keeps the address in plain text in `.storage/core.config_entries`, so the password is in your backups too. The browser never gets it.
 5. Card: add this repository to HACS as a custom repository of type *Dashboard*. Or copy [`ptt-camera-card.js`](ptt-camera-card.js) to `/config/www/` and add `/local/ptt-camera-card.js` as a dashboard resource (JavaScript module).

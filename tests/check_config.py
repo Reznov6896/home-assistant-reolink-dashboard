@@ -130,7 +130,7 @@ def main():
         problems.append("ptt-camera-card.js and CHANGELOG.md don't have the same version")
 
     # go2rtc.yaml asks for a password, so the address of step 4 must carry one
-    address = re.search(r"^4\. .*?`http://(\S*)SERVER_IP:1984`", readme, re.MULTILINE)
+    address = re.search(r"^4\. (?:(?!^5\. ).)*?`http://(\S*)SERVER_IP:1984`", readme, re.MULTILINE | re.DOTALL)
     if not address or not re.fullmatch(r"\w+:\w+@", address[1]):
         problems.append("README.md: the go2rtc address given to WebRTC Camera has no username and password")
 
