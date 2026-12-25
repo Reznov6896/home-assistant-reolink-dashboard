@@ -77,7 +77,7 @@ On a phone, long tile names wrap onto two lines instead of being cut (needs card
    ```
 
    If you already have `packages: !include_dir_named packages`, keep it and make a file `packages/reolink_dashboard.yaml` with a single line, `!include ../reolink/configuration.yaml`.
-7. Dashboard: [`dashboard.yaml`](dashboard.yaml) is a complete YAML-mode dashboard. Use it as its own dashboard, or copy its two views under `views:` of yours. Replace `/lovelace/` in the two `navigation_path` lines with your dashboard path. Remove the door sensor tile, or point it at your own sensor.
+7. Dashboard: [`dashboard.yaml`](dashboard.yaml) is a complete YAML-mode dashboard. Use it as its own dashboard, or copy its two views under `views:` of yours. Replace `/lovelace/` in the two `navigation_path` lines with your dashboard path. If you have a door sensor, uncomment its tile in the Detection section and put your entity in it.
 8. Restart Home Assistant.
 
 If your camera isn't named `Living room`, change the prefix before you copy the files, for example `sed -i 's/living_room_/front_yard_/g' dashboard.yaml scripts.yaml automations.yaml`. The stream name can stay: leave `go2rtc.yaml` and the `url:` of the card as they are.
