@@ -86,6 +86,10 @@ camera_take_snapshot:
     - action: switch.turn_off
       target:
         entity_id: switch.living_room_privacy_mode
+    # again: the other script may have cleared it in between
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.camera_privacy_to_restore
   # also when privacy mode has just been lifted by hand or by the other script: the camera is still waking up
   - wait_template: "{{ states('camera.living_room_snapshots_clear') not in ['unavailable', 'unknown'] }}"
     timeout:
@@ -143,6 +147,10 @@ camera_record_clip:
     - action: switch.turn_off
       target:
         entity_id: switch.living_room_privacy_mode
+    # again: the other script may have cleared it in between
+    - action: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.camera_privacy_to_restore
   # also when privacy mode has just been lifted by hand or by the other script: the camera is still waking up
   - wait_template: "{{ states('camera.living_room_clear') not in ['unavailable', 'unknown'] }}"
     timeout:

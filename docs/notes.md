@@ -44,7 +44,7 @@ The integration's PTZ buttons start a **continuous** move until Stop or the end 
 
 Both scripts lift privacy mode if it's on, wait until the camera has been back for a few seconds (also when you lifted privacy mode by hand just before), capture to `/media/reolink`, then put privacy mode back. They share `input_boolean.camera_privacy_to_restore`: the script that lifts privacy mode turns it on, and the last of the two to finish restores privacy mode. So a snapshot taken during a clip doesn't put privacy mode back and cut the clip.
 
-If Home Assistant restarts during a capture, or the camera is unreachable at the end, the helper is still on. The automation sees it and restores privacy mode as soon as the camera answers.
+If Home Assistant restarts during a capture, or the camera is unreachable at the end, the helper is still on. The automation sees it and restores privacy mode as soon as the camera answers. If the camera refuses, it tries again every minute.
 
 `camera.record` never returns when the stream sends nothing (checked on 2026.12.2 with a server that stays silent, one that answers without video, and a closed port). So the recording runs in its own script, `camera_record_file`, and the clip script waits for it 3 minutes at most.
 

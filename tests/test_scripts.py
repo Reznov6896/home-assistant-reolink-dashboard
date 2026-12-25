@@ -17,7 +17,7 @@ from homeassistant.helpers.check_config import async_check_ha_config_file
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
-from pytest_homeassistant.common import async_mock_service
+from pytest_homeassistant.common import async_fire_time_changed, async_mock_service
 
 ROOT = Path(__file__).parent.parent
 TEXT = re.sub(r"\b(seconds|minutes|wake_up): \d+",  # no real waiting
@@ -140,6 +140,11 @@ async def test_camera_unreachable_at_the_end(hass, run, script, service, camera,
     assert restored[0].data["entity_id"] == [PRIVACY]
 
 
+async def _stop_automation(hass):
+    """Its timer runs every minute: without this, the test instance reports it as left behind."""
+    await hass.services.async_call("automation", "turn_off", {"entity_id": "all"}, blocking=True)
+
+
 @pytest.fixture
 async def interrupted(hass):
     """The automation, with the flag left on by an interrupted capture. Returns the privacy restores."""
@@ -151,7 +156,8 @@ async def interrupted(hass):
         lambda call: hass.states.async_set(FLAG, "off")))
     restored = async_mock_service(hass, "switch", "turn_on")
     assert await async_setup_component(hass, "automation", {"automation": AUTOMATIONS})
-    return restored
+    yield restored
+    await _stop_automation(hass)
 
 
 async def test_restart_during_a_clip_restores_privacy(hass, interrupted):
@@ -194,6 +200,71 @@ async def test_nothing_to_restore(hass, interrupted):
     hass.states.async_set(PRIVACY, "off")
     await hass.async_block_till_done()
     assert interrupted == []
+
+
+@pytest.fixture
+async def together(hass, tmp_path):
+    """The real scripts, automation and helper, with a camera that takes a moment to answer
+    and refuses privacy mode as many times as asked."""
+    refusals = []
+
+    async def capture(call):
+        await _writes(tmp_path / Path(call.data["filename"]).name)
+
+    async def privacy_off(call):
+        await asyncio.sleep(0.01)
+        hass.states.async_set(PRIVACY, "off")
+
+    async def privacy_on(call):
+        await asyncio.sleep(0.01)
+        if refusals:
+            refusals.pop()
+            raise HomeAssistantError("no answer")
+        hass.states.async_set(PRIVACY, "on")
+
+    hass.states.async_set(PRIVACY, "on")
+    for camera, service in (("clear", "record"), ("snapshots_clear", "snapshot")):
+        hass.states.async_set(f"camera.living_room_{camera}", "idle")
+        hass.services.async_register("camera", service, capture)
+    hass.services.async_register("switch", "turn_on", privacy_on)
+    hass.services.async_register("switch", "turn_off", privacy_off)
+    async_mock_service(hass, "persistent_notification", "create")
+    scripts = yaml.safe_load(TEXT.replace("/media/reolink", str(tmp_path)))
+    for domain, config in (("shell_command", SHELL), ("input_boolean", {"camera_privacy_to_restore": None}),
+                           ("script", scripts), ("automation", AUTOMATIONS)):
+        assert await async_setup_component(hass, domain, {domain: config})
+    yield refusals
+    await _stop_automation(hass)
+
+
+@CASES
+async def test_camera_refuses_privacy_mode_twice(hass, together, script, service, camera, word):
+    """The script, then the automation: nothing changes state after that, only the clock can ask again."""
+    together += [1, 1]
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call("script", script, blocking=True)
+    await hass.async_block_till_done()
+    assert (together, hass.states.get(PRIVACY).state, hass.states.get(FLAG).state) == ([], "off", "on")
+    async_fire_time_changed(hass, dt_util.utcnow().replace(second=0) + timedelta(minutes=1, seconds=1))
+    await hass.async_block_till_done()
+    assert (hass.states.get(PRIVACY).state, hass.states.get(FLAG).state) == ("on", "off")
+
+
+@pytest.mark.parametrize(("first", "second"), [("record_clip", "take_snapshot"), ("take_snapshot", "record_clip")])
+async def test_capture_asked_while_the_other_one_ends(hass, together, first, second):
+    """Between "privacy mode on" and "helper off" of the first script, the second one lifts privacy mode again."""
+    started = []
+
+    @callback
+    def privacy_is_back(event):
+        if event.data["entity_id"] == PRIVACY and event.data["new_state"].state == "on" and not started:
+            started.append(hass.async_create_task(hass.services.async_call("script", f"camera_{second}", blocking=True)))
+
+    hass.bus.async_listen("state_changed", privacy_is_back)
+    await hass.services.async_call("script", f"camera_{first}", blocking=True)
+    await started[0]
+    await hass.async_block_till_done()
+    assert (hass.states.get(PRIVACY).state, hass.states.get(FLAG).state) == ("on", "off")
 
 
 @CASES
