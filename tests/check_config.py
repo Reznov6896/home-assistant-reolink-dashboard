@@ -4,6 +4,7 @@ and the README.
 Run: python3 tests/check_config.py   (needs PyYAML). Exit code 1 on the first list of problems.
 """
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -127,6 +128,16 @@ def main():
     changelog = re.search(r"^## (\S+)", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), re.MULTILINE)
     if not card or not changelog or card[1] != changelog[1]:
         problems.append("ptt-camera-card.js and CHANGELOG.md don't have the same version")
+
+    # go2rtc.yaml asks for a password, so the address of step 4 must carry one
+    address = re.search(r"^4\. .*?`http://(\S*)SERVER_IP:1984`", readme, re.MULTILINE)
+    if not address or not re.fullmatch(r"\w+:\w+@", address[1]):
+        problems.append("README.md: the go2rtc address given to WebRTC Camera has no username and password")
+
+    # one minimum version of Home Assistant
+    minimum = json.loads((ROOT / "hacs.json").read_text(encoding="utf-8"))["homeassistant"]
+    if f"Home Assistant {minimum.rsplit('.', 1)[0]} or newer" not in readme:
+        problems.append(f"README.md and hacs.json ({minimum}) don't ask for the same Home Assistant version")
 
     # files listed in the README exist
     for link in re.findall(r"\]\(([^)#:]+)\)", readme):

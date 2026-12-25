@@ -2,6 +2,8 @@
 
 ## 1.4.0
 
+- Installation: the go2rtc address to give WebRTC Camera now carries the username and password of `go2rtc.yaml`. With the old one, WebRTC Camera could not connect. If yours already works, there is nothing to change.
+- Home Assistant 2026.12 is the minimum in HACS too, it said 2026.11.
 - If Home Assistant restarts or a script is stopped during a snapshot or a clip taken in privacy mode, privacy mode is turned back on. Same thing if the camera is unreachable at the end of the capture. Before, the camera stayed on.
 - The clip script no longer hangs when the camera's stream sends nothing. It gives up after 3 minutes, says the clip failed and restores privacy mode.
 - The notifications say "saved" only when the file is on the disk and isn't empty. Before, a camera that was unavailable or gave no image was reported as saved.

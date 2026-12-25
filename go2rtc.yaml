@@ -8,7 +8,8 @@ streams:
     - "rtsp://USER:PASSWORD@CAMERA_IP:554/h264Preview_01_sub#backchannel=1"
 
 # Without credentials, GET /api/streams returns the full source URLs, camera password included,
-# to any client that can reach port 1984. Never remove them.
+# to any client that can reach port 1984. Never remove them. Letters and digits only: WebRTC Camera takes
+# them inside an address (README, step 4).
 api:
   listen: ":1984"
   username: CHANGE_ME

@@ -34,7 +34,7 @@ On a phone, long tile names wrap onto two lines instead of being cut (needs card
 
 ## Requirements
 
-- Home Assistant with the core [Reolink integration](https://www.home-assistant.io/integrations/reolink/) (tested on 2026.12.2)
+- Home Assistant 2026.12 or newer (tested on 2026.12.2) with the core [Reolink integration](https://www.home-assistant.io/integrations/reolink/)
 - [go2rtc](https://github.com/AlexxIT/go2rtc) running standalone (tested with 1.11.0)
 - [WebRTC Camera](https://github.com/AlexxIT/WebRTC) 3.6.1, which serves the `video-rtc.js` player the card builds on
 - HTTPS access to Home Assistant: browsers only give the microphone to a secure page
@@ -45,7 +45,9 @@ On a phone, long tile names wrap onto two lines instead of being cut (needs card
 1. Camera: turn on RTSP in its network settings (Reolink app or web page).
 2. Reolink integration: enable the entities *Clear* and *Snapshots clear*, off by default. The captures use them.
 3. go2rtc: add the stream of [`go2rtc.yaml`](go2rtc.yaml) and replace `USER`, `PASSWORD`, `CAMERA_IP`, `SERVER_IP` and both `CHANGE_ME`. It has two sources, the second one carries the microphone.
-4. WebRTC Camera: install it from HACS and give it the URL of your go2rtc, for example `http://SERVER_IP:1984`. The card signs its connection through it.
+4. WebRTC Camera: install it from HACS and give it the address of your go2rtc, with the username and password you chose in step 3: `http://USERNAME:PASSWORD@SERVER_IP:1984`. Without them go2rtc answers 401 and WebRTC Camera says it can't connect. Use only letters and digits, they are part of an address. If Home Assistant reaches go2rtc on `http://localhost:1984` (same machine, both on the host network), give that instead, it needs no password.
+
+   Home Assistant keeps the address in plain text in `.storage/core.config_entries`, so the password is in your backups too. The browser never gets it.
 5. Card: add this repository to HACS as a custom repository of type *Dashboard*. Or copy [`ptt-camera-card.js`](ptt-camera-card.js) to `/config/www/` and add `/local/ptt-camera-card.js` as a dashboard resource (JavaScript module).
 6. Scripts and automation: copy [`configuration.yaml`](configuration.yaml), [`scripts.yaml`](scripts.yaml) and [`automations.yaml`](automations.yaml) to a new folder `/config/reolink/`, and add this to your own `configuration.yaml`:
 
@@ -59,7 +61,7 @@ On a phone, long tile names wrap onto two lines instead of being cut (needs card
 7. Dashboard: [`dashboard.yaml`](dashboard.yaml) is a complete YAML-mode dashboard. Use it as its own dashboard, or copy its two views under `views:` of yours. Replace `/lovelace/` in the two `navigation_path` lines with your dashboard path. Remove the door sensor tile, or point it at your own sensor.
 8. Restart Home Assistant.
 
-If your camera isn't named `Living room`, change the prefix before you copy the files, for example `sed -i 's/living_room_/front_yard_/g' dashboard.yaml scripts.yaml automations.yaml`, and the go2rtc stream name (`url:` of the card).
+If your camera isn't named `Living room`, change the prefix before you copy the files, for example `sed -i 's/living_room_/front_yard_/g' dashboard.yaml scripts.yaml automations.yaml`. The stream name can stay: leave `go2rtc.yaml` and the `url:` of the card as they are.
 
 Snapshots and clips go to `/media/reolink`, a folder Home Assistant makes itself. If you set `media_dirs` in your configuration, add `/media/reolink` to `allowlist_external_dirs`.
 
@@ -70,7 +72,7 @@ Snapshots and clips go to `/media/reolink`, a folder Home Assistant makes itself
 - Other Reolink PTZ cameras use the same entity names when they have the feature. A tile for a feature your camera lacks shows a warning instead: remove it. Not tested on other models.
 - Dual-lens cameras and NVR channels get other entity names (the integration adds `lens 0` / `lens 1`), so the files need editing there.
 - The card relies on WebRTC Camera's `video-rtc.js`. It runs on 3.6.1. Version 3.7.1 keeps the methods the card overrides (`createOffer`, `onconnect`, `ondisconnect`, `oninit`), checked in its source but not run.
-- Over plain `http://` browsers don't expose the microphone; the card says so instead of failing silently.
+- Over plain `http://` browsers don't expose the microphone; the card says so on the screen.
 - Privacy mode is not restored if the server loses power during a capture: Home Assistant only saves the state of helpers every 15 minutes and when it stops normally.
 - After a clip that failed because the stream sent nothing, the next one fails too until the stream has been back for about 2 minutes: Home Assistant is still holding the first recording. The notification says so.
 

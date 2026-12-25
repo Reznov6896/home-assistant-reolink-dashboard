@@ -1,5 +1,5 @@
 {
   "name": "PTT Camera Card (Reolink dashboard)",
   "filename": "ptt-camera-card.js",
-  "homeassistant": "2026.11.0"
+  "homeassistant": "2026.12.0"
 }
