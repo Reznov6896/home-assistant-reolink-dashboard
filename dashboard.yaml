@@ -286,12 +286,12 @@ views:
           - type: heading
             heading: Detection
             icon: mdi:motion-sensor
-          # Not a Reolink entity: any door or window contact sensor you have. Remove the tile if you have none.
-          - type: tile
-            card_mod: *tile_name_wrap
-            entity: binary_sensor.front_door
-            name: Front door
-            icon: mdi:door
+          # Not a Reolink entity: uncomment it to add a door or window contact sensor of yours.
+          # - type: tile
+          #   card_mod: *tile_name_wrap
+          #   entity: binary_sensor.front_door
+          #   name: Front door
+          #   icon: mdi:door
           - type: tile
             card_mod: *tile_name_wrap
             entity: binary_sensor.living_room_person

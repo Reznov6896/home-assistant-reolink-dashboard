@@ -14,7 +14,7 @@ The files expect the names the Reolink integration gives in English, for a devic
 | `siren.` | `living_room_siren` |
 | `switch.` | `living_room_auto_tracking`, `living_room_email_on_event`, `living_room_guard_return`, `living_room_infrared_lights_in_night_mode`, `living_room_privacy_mode`, `living_room_push_notifications`, `living_room_siren_on_event` |
 
-`camera.living_room_clear` and `camera.living_room_snapshots_clear` are off by default. `binary_sensor.front_door` isn't from Reolink, put your own door sensor or remove the tile.
+`camera.living_room_clear` and `camera.living_room_snapshots_clear` are off by default. The Detection section has a commented tile for a door sensor, which isn't from Reolink: uncomment it and put yours.
 
 ## Home Assistant in another language
 

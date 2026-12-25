@@ -2,6 +2,7 @@
 
 ## 1.4.0
 
+- The door sensor tile of the Detection section is commented out. It showed an error if you had no `binary_sensor.front_door`.
 - Installation: the go2rtc address to give WebRTC Camera now carries the username and password of `go2rtc.yaml`. With the old one, WebRTC Camera could not connect. If yours already works, there is nothing to change.
 - Home Assistant 2026.12 is the minimum in HACS too, it said 2026.11.
 - If Home Assistant restarts or a script is stopped during a snapshot or a clip taken in privacy mode, privacy mode is turned back on. Same thing if the camera is unreachable or refuses at the end of the capture: it is asked again every minute. Before, the camera stayed on.
