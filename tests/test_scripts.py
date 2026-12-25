@@ -3,6 +3,7 @@ The camera is a fake one; the shell command that looks for the file is the real 
 
 import asyncio
 import re
+import shutil
 from datetime import timedelta
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 import yaml
 from homeassistant.core import CoreState, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.check_config import async_check_ha_config_file
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import async_mock_service
@@ -19,7 +21,8 @@ TEXT = re.sub(r"\b(seconds|minutes|wake_up): \d+",  # no real waiting
               lambda m: f"{m[1].replace('minutes', 'seconds')}: 0.05",
               (ROOT / "scripts.yaml").read_text(encoding="utf-8"))
 AUTOMATIONS = yaml.safe_load((ROOT / "automations.yaml").read_text(encoding="utf-8"))
-SHELL = yaml.safe_load((ROOT / "configuration.yaml").read_text(encoding="utf-8"))["shell_command"]
+SHELL = yaml.safe_load(  # without the two !include lines
+    (ROOT / "configuration.yaml").read_text(encoding="utf-8").replace("!include ", ""))["shell_command"]
 PRIVACY = "switch.living_room_privacy_mode"
 FLAG = "input_boolean.camera_privacy_to_restore"
 CASES = pytest.mark.parametrize(("script", "service", "camera", "word"), [
@@ -213,3 +216,21 @@ async def test_stop_is_sent_even_if_the_move_reports_an_error(hass, direction):
     assert await async_setup_component(hass, "script", {"script": scripts})
     await hass.services.async_call("script", f"camera_ptz_{direction}", blocking=True)
     assert pressed == [f"button.living_room_ptz_{direction}", "button.living_room_ptz_stop"]
+
+
+@pytest.mark.parametrize("packages", ["\n    reolink_dashboard: !include reolink/configuration.yaml", " !include_dir_named packages"])
+async def test_the_package_loads_as_the_readme_says(hass, tmp_path, packages):
+    """The two ways of the README, through Home Assistant's own check."""
+    (tmp_path / "packages").mkdir()
+    (tmp_path / "packages" / "reolink_dashboard.yaml").write_text("!include ../reolink/configuration.yaml\n", encoding="utf-8")
+    (tmp_path / "reolink").mkdir()
+    for name in ("configuration.yaml", "scripts.yaml", "automations.yaml"):
+        shutil.copy(ROOT / name, tmp_path / "reolink" / name)
+    (tmp_path / "configuration.yaml").write_text(
+        f"homeassistant:\n  packages:{packages}\n", encoding="utf-8")
+    res = await async_check_ha_config_file(hass)
+    assert not res.errors, [str(e) for e in res.errors]
+    assert not res.warnings, [str(w) for w in res.warnings]
+    assert len(res["script"]) == 7 and all(s.validation_status == "ok" for s in res["script"].values())
+    assert [a.validation_status for a in res["automation"]] == ["ok"]
+    assert "camera_file_exists" in res["shell_command"] and "camera_privacy_to_restore" in res["input_boolean"]

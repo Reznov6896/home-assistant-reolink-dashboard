@@ -1,8 +1,11 @@
-# What the snapshot and clip scripts need, to merge into your configuration.yaml (if a key like `homeassistant:`
-# is already there, add the lines under it). Restart Home Assistant afterwards.
-homeassistant:
-  allowlist_external_dirs:
-  - /media/reolink
+# Home Assistant package: loads scripts.yaml and automations.yaml, with the helper and the file check they need.
+# Copy the three files to a folder of your config, for example /config/reolink/, and add to configuration.yaml:
+#
+#   homeassistant:
+#     packages:
+#       reolink_dashboard: !include reolink/configuration.yaml
+script: !include scripts.yaml
+automation: !include automations.yaml
 
 input_boolean:
   camera_privacy_to_restore:

@@ -1,8 +1,8 @@
-# Camera dashboard scripts, to add to scripts.yaml.
+# Camera dashboard scripts, loaded by configuration.yaml.
 # camera_ptz_*: 250 ms pulse then Stop (the integration's PTZ buttons start a CONTINUOUS move).
 # camera_take_snapshot / camera_record_clip: manual capture; if privacy mode is on, it is lifted for the
-#   capture and restored. Files go to /media/reolink. They need the lines of configuration.yaml and the automation
-#   of automations.yaml. camera_record_file is only started by camera_record_clip.
+#   capture and restored. Files go to /media/reolink. camera_record_file is only started by
+#   camera_record_clip.
 camera_ptz_up:
   alias: Camera - PTZ pulse up
   icon: mdi:arrow-up-bold

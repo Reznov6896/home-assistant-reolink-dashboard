@@ -37,9 +37,16 @@ ACTIONS = {"press", "turn_on", "turn_off", "toggle", "snapshot", "record"}
 ENTITY_RE = re.compile(r"\b(?:%s)\.[a-z0-9_]+\b" % "|".join(list(REOLINK) + ["input_boolean", "script"]))
 
 
+class Loader(yaml.SafeLoader):
+    """configuration.yaml loads the two other files with !include."""
+
+
+Loader.add_constructor("!include", lambda loader, node: load(node.value))
+
+
 def load(name):
     with open(ROOT / name, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        return yaml.load(f, Loader=Loader)
 
 
 def walk(node):
@@ -100,15 +107,19 @@ def main():
     if api.get("username") != "CHANGE_ME" or api.get("password") != "CHANGE_ME":
         problems.append("go2rtc.yaml: api credentials must stay CHANGE_ME and must not be removed")
 
+    # configuration.yaml is the package: it brings the scripts and the automation
+    package = load("configuration.yaml")
+    if package.get("script") != scripts or package.get("automation") != load("automations.yaml"):
+        problems.append("configuration.yaml does not load scripts.yaml and automations.yaml")
+
     # scripts that lift privacy mode use the shared flag, and configuration.yaml creates it
     for name in ("camera_take_snapshot", "camera_record_clip"):
         text = yaml.safe_dump(scripts.get(name, {}))
         if "input_boolean.camera_privacy_to_restore" not in text:
             problems.append(f"scripts.yaml: {name} does not use the privacy flag")
-    config = load("configuration.yaml")
-    if "camera_privacy_to_restore" not in config["input_boolean"]:
+    if "camera_privacy_to_restore" not in package["input_boolean"]:
         problems.append("configuration.yaml: the input_boolean helper is missing")
-    if "shell_command.camera_file_exists" not in yaml.safe_dump(scripts) or "camera_file_exists" not in config["shell_command"]:
+    if "shell_command.camera_file_exists" not in yaml.safe_dump(scripts) or "camera_file_exists" not in package["shell_command"]:
         problems.append("the shell_command of configuration.yaml and scripts.yaml don't match")
 
     # one version everywhere: the card and the top of the changelog

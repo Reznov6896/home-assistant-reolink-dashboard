@@ -2,7 +2,7 @@
 
 A Home Assistant dashboard for a Reolink PTZ camera with two-way audio (push-to-talk) through go2rtc and WebRTC: live view, PTZ pad, guard position, detection settings, siren, snapshots and clips. Everything stays local, no Reolink cloud.
 
-It's a set of files to adapt (two dashboard views, scripts, an automation, one custom card, a go2rtc stream), not an integration. Entity IDs assume a Reolink device named `Living room`. Tested on a Reolink E1 Pro.
+It's a dashboard, a card and a package of scripts, not an integration. Entity IDs assume a Reolink device named `Living room`. Tested on a Reolink E1 Pro.
 
 ![Home Assistant dashboard for a Reolink PTZ camera: PTZ pad, detection, siren and capture controls (French UI)](screenshots/dashboard-controls.jpg)
 
@@ -21,7 +21,7 @@ The push-to-talk card while the button is held. This one is a picture of the [de
 
 | Block | Controls |
 | --- | --- |
-| Live view | preview, fullscreen WebRTC view with a **push-to-talk** button; a one-line notice replaces the frame while privacy mode is on or the camera is offline |
+| Live view | preview, fullscreen WebRTC view with a push-to-talk button; a one-line notice replaces the frame while privacy mode is on or the camera is offline |
 | Image | privacy mode, day/night mode, actual day/night state, IR lights, status LED |
 | PTZ | D-pad with Stop in the centre (250 ms pulses), pan/tilt position |
 | Guard position | save current position, go to, auto-return and delay, auto-tracking, PTZ calibration |
@@ -42,35 +42,37 @@ On a phone, long tile names wrap onto two lines instead of being cut (needs card
 
 ## Installation
 
-| File | Content |
-| --- | --- |
-| [`dashboard.yaml`](dashboard.yaml) | YAML dashboard: security view and fullscreen view |
-| [`scripts.yaml`](scripts.yaml) | 4 PTZ pulses, snapshot, 2-minute clip |
-| [`automations.yaml`](automations.yaml) | puts privacy mode back after an interrupted capture |
-| [`configuration.yaml`](configuration.yaml) | the few lines the capture scripts need |
-| [`ptt-camera-card.js`](ptt-camera-card.js) | push-to-talk card |
-| [`go2rtc.yaml`](go2rtc.yaml) | go2rtc stream with backchannel |
+1. Camera: turn on RTSP in its network settings (Reolink app or web page).
+2. Reolink integration: enable the entities *Clear* and *Snapshots clear*, off by default. The captures use them.
+3. go2rtc: add the stream of [`go2rtc.yaml`](go2rtc.yaml) and replace `USER`, `PASSWORD`, `CAMERA_IP`, `SERVER_IP` and both `CHANGE_ME`. It has two sources, the second one carries the microphone.
+4. WebRTC Camera: install it from HACS and give it the URL of your go2rtc, for example `http://SERVER_IP:1984`. The card signs its connection through it.
+5. Card: add this repository to HACS as a custom repository of type *Dashboard*. Or copy [`ptt-camera-card.js`](ptt-camera-card.js) to `/config/www/` and add `/local/ptt-camera-card.js` as a dashboard resource (JavaScript module).
+6. Scripts and automation: copy [`configuration.yaml`](configuration.yaml), [`scripts.yaml`](scripts.yaml) and [`automations.yaml`](automations.yaml) to a new folder `/config/reolink/`, and add this to your own `configuration.yaml`:
 
-1. Camera: enable RTSP in the camera's network settings (Reolink app or web UI), if it's off.
-2. go2rtc: one stream, two sources on the camera's sub stream, the second one carrying the audio backchannel. Copy [`go2rtc.yaml`](go2rtc.yaml) and replace `USER`, `PASSWORD`, `CAMERA_IP`, `SERVER_IP` and both `CHANGE_ME`.
-3. WebRTC Camera: install it (HACS) and, when adding the integration, give it the URL of your go2rtc (for example `http://SERVER_IP:1984`). The card signs its connection through this integration.
-4. Reolink integration: enable the disabled-by-default entities *Clear* and *Snapshots clear* (used for captures). If your device isn't named `Living room`, change the prefix in the three files, for example `sed -i 's/living_room_/front_yard_/g' dashboard.yaml scripts.yaml automations.yaml`, and the go2rtc stream name (`url:` of the card).
-5. Card: either copy [`ptt-camera-card.js`](ptt-camera-card.js) to `/config/www/` and add `/local/ptt-camera-card.js` as a dashboard resource (JavaScript module), or add this repository to HACS as a custom repository of type *Dashboard*. HACS serves it as `/hacsfiles/home-assistant-reolink-dashboard/ptt-camera-card.js` and registers the resource itself, unless your resources are managed in YAML.
-6. Configuration: create the folder `/media/reolink`, merge [`configuration.yaml`](configuration.yaml) into yours (media folder, helper, file check), then restart Home Assistant. If you already made the helper in the UI, skip the `input_boolean` part.
-7. Scripts: add [`scripts.yaml`](scripts.yaml) to your scripts.
-8. Automation: add [`automations.yaml`](automations.yaml) to your automations. Without it, a restart in the middle of a capture leaves the camera on.
-9. Dashboard: [`dashboard.yaml`](dashboard.yaml) is a complete YAML-mode dashboard. Register it as its own dashboard, or copy its two views under `views:` of yours. Replace `/lovelace/` in the two `navigation_path` lines with your dashboard path. Remove the door sensor tile, or point it at your own sensor.
+   ```yaml
+   homeassistant:
+     packages:
+       reolink_dashboard: !include reolink/configuration.yaml
+   ```
+
+   If you already have `packages: !include_dir_named packages`, keep it and make a file `packages/reolink_dashboard.yaml` with a single line, `!include ../reolink/configuration.yaml`.
+7. Dashboard: [`dashboard.yaml`](dashboard.yaml) is a complete YAML-mode dashboard. Use it as its own dashboard, or copy its two views under `views:` of yours. Replace `/lovelace/` in the two `navigation_path` lines with your dashboard path. Remove the door sensor tile, or point it at your own sensor.
+8. Restart Home Assistant.
+
+If your camera isn't named `Living room`, change the prefix before you copy the files, for example `sed -i 's/living_room_/front_yard_/g' dashboard.yaml scripts.yaml automations.yaml`, and the go2rtc stream name (`url:` of the card).
+
+Snapshots and clips go to `/media/reolink`, a folder Home Assistant makes itself. If you set `media_dirs` in your configuration, add `/media/reolink` to `allowlist_external_dirs`.
 
 ## Compatibility and limits
 
 - Tested with one camera: a Reolink E1 Pro (indoor PTZ, the integration shows it as `E Series E330`), firmware v3.1.0.4417.
-- The changes since 1.3.0 are covered by the tests, with a fake camera. They haven't been run on the camera yet.
+- The changes since 1.3.0 are covered by the tests, with a fake camera. They were run in a separate Home Assistant with a test video, not on the camera yet.
 - Other Reolink PTZ cameras use the same entity names when they have the feature. A tile for a feature your camera lacks shows a warning instead: remove it. Not tested on other models.
 - Dual-lens cameras and NVR channels get other entity names (the integration adds `lens 0` / `lens 1`), so the files need editing there.
 - The card relies on WebRTC Camera's `video-rtc.js`. It runs on 3.6.1. Version 3.7.1 keeps the methods the card overrides (`createOffer`, `onconnect`, `ondisconnect`, `oninit`), checked in its source but not run.
 - Over plain `http://` browsers don't expose the microphone; the card says so instead of failing silently.
 - Privacy mode is not restored if the server loses power during a capture: Home Assistant only saves the state of helpers every 15 minutes and when it stops normally.
-- After a stream that sent nothing, the next clip can fail too, until Home Assistant lets go of the dead recording. The notification says so.
+- After a clip that failed because the stream sent nothing, the next one fails too until the stream has been back for about 2 minutes: Home Assistant is still holding the first recording. The notification says so.
 
 ## Stream setup
 
@@ -96,7 +98,7 @@ Both scripts lift privacy mode if it's on, wait until the camera has been back f
 
 If Home Assistant restarts during a capture, or the camera is unreachable at the end, the helper is still on. The automation sees it and restores privacy mode as soon as the camera answers.
 
-`camera.record` never returns when the stream sends nothing. So the recording runs in its own script, `camera_record_file`, and the clip script waits for it 3 minutes at most.
+`camera.record` never returns when the stream sends nothing (checked on 2026.12.2 with a server that stays silent, one that answers without video, and a closed port). So the recording runs in its own script, `camera_record_file`, and the clip script waits for it 3 minutes at most.
 
 Home Assistant reports no error when a camera is unavailable or answers without an image. The notification says "saved" only if the file is on the disk and isn't empty.
 

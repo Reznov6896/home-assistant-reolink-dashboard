@@ -11,7 +11,9 @@
 - Push-to-talk card: works with the keyboard too, hold Space or Enter. An unplugged microphone is reported.
 - Demo page for the card, no camera needed.
 
-When you update, copy the whole `scripts.yaml` (there is a seventh script, `camera_record_file`), add the `shell_command` of `configuration.yaml` to yours and restart, then add `automations.yaml`. Without the `shell_command`, the snapshot and clip scripts work but end with an error instead of the notification.
+- The scripts, the automation and the few settings they need load with one line in `configuration.yaml` instead of four blocks to paste.
+
+When you update from 1.3.0: remove the six `camera_*` scripts from your `scripts.yaml`, then follow step 6 of the installation. If you made the helper `input_boolean.camera_privacy_to_restore` in the UI, delete it first, the package brings its own. Copy the new card, or update it in HACS.
 
 ## 1.3.0
 
