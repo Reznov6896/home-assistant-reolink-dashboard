@@ -19,6 +19,8 @@ class FakeTarget {
     count(type) { return this.listeners[type]?.size || 0; }
 }
 
+let offPage = false;   // true: elements are built but not shown yet, as in a card being edited
+
 class FakeElement extends FakeTarget {
     constructor(tag = 'div') {
         super();
@@ -42,6 +44,7 @@ class FakeElement extends FakeTarget {
     querySelector(sel) { return this.parts[sel] || null; }
     appendChild(child) {
         this.children.push(child);
+        if (offPage) return child;
         child.isConnected = true;
         child.connectedCallback?.();
         return child;
@@ -76,6 +79,7 @@ class VideoRTC extends FakeElement {
         this.isConnected = false;
         this.ws = null;
         this.pc = null;
+        this.video = null;
         this.opened = [];
     }
     connectedCallback() { if (!this.video) this.oninit(); this.onconnect(); }
@@ -87,7 +91,11 @@ class VideoRTC extends FakeElement {
         this.opened.push(this.wsURL);
         return true;
     }
-    ondisconnect() { this.ws = null; this.pc = null; }
+    ondisconnect() {
+        this.ws = null;
+        this.pc = null;
+        this.video.src = '';   // like the real one, fails if oninit() never ran
+    }
 }
 globalThis.__pttStub = { VideoRTC };
 
@@ -130,6 +138,7 @@ function offer(v, pc = fakePc()) {
 }
 function player() {
     const v = new VideoRTCPTT();
+    v.oninit();
     v.media = 'video,audio,microphone';
     v.states = [];
     v.onMicState = (s) => v.states.push(s);
@@ -171,6 +180,21 @@ test('changing url closes the stream and opens the other one, same url changes n
     assert.equal(window.count('pagehide'), 1, 'one set of page listeners');
     c.disconnectedCallback();
     assert.equal(window.count('pagehide'), 0);
+});
+
+test('changing url on a card that has never been shown', () => {
+    const c = new PttCameraCard();
+    c.setConfig({ url: 'living_room' });
+    offPage = true;
+    try {
+        c.hass = {};
+        assert.doesNotThrow(() => c.setConfig({ url: 'garden' }));
+    } finally {
+        offPage = false;
+    }
+    assert.equal(c.children.length, 1);
+    assert.equal(c.config.url, 'garden');
+    c.disconnectedCallback();
 });
 
 test('the microphone is negotiated muted, sendonly, next to recvonly video and audio', async () => {
@@ -249,6 +273,7 @@ test('a new offer drops the tracks of the previous connection', async () => {
 
 test('every connection signs a fresh URL', async () => {
     const v = new VideoRTCPTT();
+    v.oninit();
     let n = 0;
     v.signer = async () => 'wss://ha/api/webrtc/ws?authSig=' + (++n);
     v.isConnected = true;

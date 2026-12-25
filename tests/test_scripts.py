@@ -129,7 +129,7 @@ async def test_clip_of_a_stream_that_never_answers(run):
 @CASES
 async def test_camera_unreachable_at_the_end(hass, run, script, service, camera, word):
     """Privacy mode can't be restored now: the flag stays on for the automation."""
-    notes, restored = await run(script, service, camera, _writes, privacy_at_the_end="unavailable")
+    _, restored = await run(script, service, camera, _writes, privacy_at_the_end="unavailable")
     assert restored == []
     assert hass.states.get(FLAG).state == "on"
     # another capture right after, the camera still away: the flag must survive it too

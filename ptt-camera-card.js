@@ -159,7 +159,7 @@ class PttCameraCard extends HTMLElement {
         this.config = config;
         if (moved) {   // another stream: close this one now, start again from a new player
             this.disconnectedCallback();
-            this._video.ondisconnect();
+            if (this._video.video) this._video.ondisconnect();   // no player inside yet if the card was never shown
             this.replaceChildren();
             this._build();
         }

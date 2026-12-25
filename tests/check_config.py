@@ -35,7 +35,7 @@ OTHER = {"binary_sensor.front_door", "input_boolean.camera_privacy_to_restore"}
 # Actions (button.press, switch.turn_on...) share the domain.name shape: skip them.
 ACTIONS = {"press", "turn_on", "turn_off", "toggle", "snapshot", "record"}
 
-ENTITY_RE = re.compile(r"\b(?:%s)\.[a-z0-9_]+\b" % "|".join(list(REOLINK) + ["input_boolean", "script"]))
+ENTITY_RE = re.compile(rf"\b(?:{'|'.join([*REOLINK, 'input_boolean', 'script'])})\.[a-z0-9_]+\b")
 
 
 class Loader(yaml.SafeLoader):

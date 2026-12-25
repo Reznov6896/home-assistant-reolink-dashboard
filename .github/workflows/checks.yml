@@ -35,7 +35,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - run: pip install yamllint==1.38.0 pyyaml
+      - run: pip install yamllint==1.38.0 ruff==0.17.8 pyyaml
+      - run: ruff check .
       - run: yamllint --strict .
       - run: python3 tests/check_config.py
       - run: python3 -m json.tool hacs.json > /dev/null
@@ -58,8 +59,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      # the card is an ES module: on Node 22, a plain `node --check` on this .js file passed a copy with a syntax error
-      - run: node --input-type=module --check < ptt-camera-card.js
+      # the card is an ES module: on Node 22, `node --check` passes a .js module with a syntax error, not a .mjs one
+      - run: cp ptt-camera-card.js "$RUNNER_TEMP/card.mjs" && node --check "$RUNNER_TEMP/card.mjs"
+      - run: node --check tests/card.test.mjs
       - run: node --test tests/card.test.mjs
 
   hacs:
