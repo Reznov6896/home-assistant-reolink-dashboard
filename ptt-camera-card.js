@@ -155,8 +155,18 @@ class PttCameraCard extends HTMLElement {
         if (!config || !config.url) {
             throw new Error('ptt-camera-card: missing `url` (go2rtc stream name)');
         }
+        const moved = this._mounted && this.config.url !== config.url;
         this.config = config;
+        if (moved) {   // another stream: close this one now, start again from a new player
+            this.disconnectedCallback();
+            this._video.ondisconnect();
+            this.replaceChildren();
+            this._build();
+        }
     }
+
+    /** What the card picker starts from: the stream name of go2rtc.yaml. */
+    static getStubConfig() { return { url: 'living_room' }; }
 
     set hass(hass) {
         this._hass = hass;
@@ -204,7 +214,7 @@ class PttCameraCard extends HTMLElement {
         const help   = card.querySelector('.help');
         const onair  = card.querySelector('.onair');
 
-        const video = document.createElement('video-rtc-ptt');
+        const video = this._video = document.createElement('video-rtc-ptt');
         // WebRTC is FORCED: the microphone only exists there. With an `mse` fallback,
         // a page that falls back to MSE would show a button that does NOTHING.
         video.mode = 'webrtc';

@@ -46,6 +46,9 @@ class FakeElement extends FakeTarget {
         child.connectedCallback?.();
         return child;
     }
+    replaceChildren() {
+        for (const child of this.children.splice(0)) { child.isConnected = false; child.disconnectedCallback?.(); }
+    }
 }
 
 const registry = new Map();
@@ -138,6 +141,36 @@ test('setConfig needs the go2rtc stream name', () => {
     const c = new PttCameraCard();
     assert.throws(() => c.setConfig({}), /url/);
     assert.doesNotThrow(() => c.setConfig({ url: 'living_room' }));
+});
+
+test('the card picker starts from a config the card accepts', () => {
+    assert.doesNotThrow(() => new PttCameraCard().setConfig(PttCameraCard.getStubConfig()));
+});
+
+test('changing url closes the stream and opens the other one, same url changes nothing', async () => {
+    const t = fakeTrack();
+    withMicrophone(async () => ({ getTracks: () => [t] }));
+    const c = new PttCameraCard();
+    c.setConfig({ url: 'living_room' });
+    c.hass = { callWS: async () => ({ path: '/api/webrtc/ws?authSig=x' }), hassUrl: p => 'https://ha' + p };
+    await new Promise(r => setImmediate(r));
+    const player = () => c.children[0].querySelector('.frame').children[0];
+    const first = player();
+    await offer(first);
+    c.children[0].querySelector('.button').fire('pointerdown');
+    c.setConfig({ url: 'living_room', other: 1 });
+    assert.equal(player(), first);
+    assert.equal(t.enabled, true);
+
+    c.setConfig({ url: 'garden' });
+    await new Promise(r => setImmediate(r));
+    assert.equal(t.stopped, true, 'the microphone of the old stream is released');
+    assert.equal(first.ws, null);
+    assert.equal(c.children.length, 1);
+    assert.deepEqual(player().opened, ['wss://ha/api/webrtc/ws?authSig=x&url=garden']);
+    assert.equal(window.count('pagehide'), 1, 'one set of page listeners');
+    c.disconnectedCallback();
+    assert.equal(window.count('pagehide'), 0);
 });
 
 test('the microphone is negotiated muted, sendonly, next to recvonly video and audio', async () => {

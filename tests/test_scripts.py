@@ -2,11 +2,13 @@
 The camera is a fake one; the shell command that looks for the file is the real one."""
 
 import asyncio
+import json
 import re
 import shutil
 from datetime import timedelta
 from pathlib import Path
 
+import homeassistant
 import pytest
 import yaml
 from homeassistant.core import CoreState, callback
@@ -14,6 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.check_config import async_check_ha_config_file
 from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
+from homeassistant.util import slugify
 from pytest_homeassistant.common import async_mock_service
 
 ROOT = Path(__file__).parent.parent
@@ -29,6 +32,18 @@ CASES = pytest.mark.parametrize(("script", "service", "camera", "word"), [
     ("camera_take_snapshot", "snapshot", "camera.living_room_snapshots_clear", "Snapshot"),
     ("camera_record_clip", "record", "camera.living_room_clear", "Clip"),
 ])
+
+
+def test_entity_names_come_from_the_integration():
+    """Every name of docs/entities.md is the English name of an entity of Home Assistant's Reolink integration."""
+    def names(path):
+        entities = json.loads(path.read_text(encoding="utf-8"))["entity"]
+        return {domain: {slugify(e.get("name", "")) for e in group.values()} for domain, group in entities.items()}
+    english = names(Path(homeassistant.__file__).parent / "components" / "reolink" / "translations" / "en.json")
+    rows = re.findall(r"^\| `(\w+)\.` \| (.+) \|$", (ROOT / "docs" / "entities.md").read_text(encoding="utf-8"), re.MULTILINE)
+    assert len(rows) == 9
+    unknown = {f"{d}.{n}" for d, found in rows for n in re.findall(r"`living_room_(\w+)`", found) if n not in english[d]}
+    assert unknown == {"binary_sensor.motion"}  # named by its device class
 
 
 @pytest.fixture(autouse=True)

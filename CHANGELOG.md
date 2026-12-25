@@ -11,7 +11,9 @@
 - PTZ: Stop is sent even if the camera answers the move with an error. Before, it could go on to the end stop.
 - Push-to-talk card: "MIC ON" goes away as soon as the connection drops. It could stay on screen while the microphone was already cut.
 - Push-to-talk card: works with the keyboard too, hold Space or Enter. An unplugged microphone is reported.
+- Push-to-talk card: changing `url` switches to the other stream, it kept the first one until the page was reloaded. Added from the card picker, it starts with `url: living_room` instead of an error.
 - Demo page for the card, no camera needed.
+- The README says which language the entity names must be in, with [the list](docs/entities.md), and what still leaves your network. The long notes moved to [docs/notes.md](docs/notes.md).
 - The scripts, the automation and the few settings they need load with one line in `configuration.yaml` instead of four blocks to paste.
 
 When you update from 1.3.0: remove the six `camera_*` scripts from your `scripts.yaml`, then follow step 6 of the installation. If you made the helper `input_boolean.camera_privacy_to_restore` in the UI, delete it first, the package brings its own. Copy the new card, or update it in HACS.

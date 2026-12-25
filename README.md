@@ -1,14 +1,29 @@
 # Reolink PTZ camera dashboard for Home Assistant, with push-to-talk over go2rtc and WebRTC
 
-A Home Assistant dashboard for a Reolink PTZ camera with two-way audio (push-to-talk) through go2rtc and WebRTC: live view, PTZ pad, guard position, detection settings, siren, snapshots and clips. Everything stays local, no Reolink cloud.
+A Home Assistant dashboard for a Reolink PTZ camera with two-way audio (push-to-talk) through go2rtc and WebRTC: live view, PTZ pad, guard position, detection settings, siren, snapshots and clips. It runs on your network, with no Reolink account. Two things can still go out, see [what leaves your network](docs/notes.md#what-leaves-your-network).
 
-It's a dashboard, a card and a package of scripts, not an integration. Entity IDs assume a Reolink device named `Living room`. Tested on a Reolink E1 Pro.
+You get a card, a dashboard and a package of scripts. The dashboard needs a Reolink device named `Living room` and [English entity names](docs/entities.md). Tested on a Reolink E1 Pro.
 
-![Home Assistant dashboard for a Reolink PTZ camera: PTZ pad, detection, siren and capture controls (French UI)](screenshots/dashboard-controls.jpg)
-
-The push-to-talk card while the button is held. This one is a picture of the [demo page](#try-the-card-without-a-camera), with a test pattern instead of a camera picture:
+## The push-to-talk card
 
 ![Push-to-talk card with the button held down and the MIC ON badge](screenshots/push-to-talk.png)
+
+Hold the button to talk through the camera, release it to mute. The microphone is muted when the page opens, and on every way out: release, finger leaving the button, tab hidden, page closed. If the browser has no microphone to give, the card says why.
+
+It works without the rest of this repo. It uses no Reolink entity, only a go2rtc stream with an audio backchannel, but I only tried it with the E1 Pro. For the card alone, do steps 3 to 5 of the [installation](#installation), open Home Assistant over HTTPS, and add:
+
+```yaml
+type: custom:ptt-camera-card
+url: living_room   # go2rtc stream name, the one with the backchannel source
+```
+
+To try it without a camera, run `python3 -m http.server` in this folder and open `http://localhost:8000/demo/`. It's the real card with a drawn picture, the one of the screenshot. The browser asks for the microphone, but nothing is recorded or sent.
+
+How it works: [notes](docs/notes.md#push-to-talk-card).
+
+## The dashboard
+
+![Home Assistant dashboard for a Reolink PTZ camera: PTZ pad, detection, siren and capture controls (French UI)](screenshots/dashboard-controls.jpg)
 
 <details>
 <summary>The whole page (live view hidden)</summary>
@@ -16,8 +31,6 @@ The push-to-talk card while the button is held. This one is a picture of the [de
 ![Whole dashboard page, live view hidden](screenshots/dashboard-full.jpg)
 
 </details>
-
-## Features
 
 | Block | Controls |
 | --- | --- |
@@ -43,7 +56,9 @@ On a phone, long tile names wrap onto two lines instead of being cut (needs card
 ## Installation
 
 1. Camera: turn on RTSP in its network settings (Reolink app or web page).
-2. Reolink integration: enable the entities *Clear* and *Snapshots clear*, off by default. The captures use them.
+2. Reolink integration: Home Assistant makes the entity IDs in its own language. If it doesn't run in English, switch it to English before you add the camera (Settings > System > General) and switch it back after. The IDs stay. Camera already added: see [entity names](docs/entities.md).
+
+   Then enable the entities *Clear* and *Snapshots clear*, off by default. The captures use them.
 3. go2rtc: add the stream of [`go2rtc.yaml`](go2rtc.yaml) and replace `USER`, `PASSWORD`, `CAMERA_IP`, `SERVER_IP` and both `CHANGE_ME`. It has two sources, the second one carries the microphone.
 4. WebRTC Camera: install it from HACS and give it the address of your go2rtc, with the username and password you chose in step 3: `http://USERNAME:PASSWORD@SERVER_IP:1984`. Without them go2rtc answers 401 and WebRTC Camera says it can't connect. Use only letters and digits, they are part of an address. If Home Assistant reaches go2rtc on `http://localhost:1984` (same machine, both on the host network), give that instead, it needs no password.
 
@@ -69,91 +84,22 @@ Snapshots and clips go to `/media/reolink`, a folder Home Assistant makes itself
 
 - Tested with one camera: a Reolink E1 Pro (indoor PTZ, the integration shows it as `E Series E330`), firmware v3.1.0.4417.
 - The changes since 1.3.0 are covered by the tests, with a fake camera. They were run in a separate Home Assistant with a test video, not on the camera yet.
-- Other Reolink PTZ cameras use the same entity names when they have the feature. A tile for a feature your camera lacks shows a warning instead: remove it. Not tested on other models.
+- Other Reolink PTZ cameras use the same entity names (in English) when they have the feature. A tile for a feature your camera lacks shows a warning instead: remove it. Not tested on other models.
 - Dual-lens cameras and NVR channels get other entity names (the integration adds `lens 0` / `lens 1`), so the files need editing there.
 - The card relies on WebRTC Camera's `video-rtc.js`. It runs on 3.6.1. Version 3.7.1 keeps the methods the card overrides (`createOffer`, `onconnect`, `ondisconnect`, `oninit`), checked in its source but not run.
 - Over plain `http://` browsers don't expose the microphone; the card says so on the screen.
 - Privacy mode is not restored if the server loses power during a capture: Home Assistant only saves the state of helpers every 15 minutes and when it stops normally.
 - After a clip that failed because the stream sent nothing, the next one fails too until the stream has been back for about 2 minutes: Home Assistant is still holding the first recording. The notification says so.
 
-## Stream setup
+## More
 
-Reolink cameras accept a limited number of simultaneous connections ([integration docs](https://www.home-assistant.io/integrations/reolink/)). With Home Assistant and a relay both opening streams, both sides can time out at the same time, in a loop. Symptom to recognise: `Error demuxing stream` in Home Assistant and `i/o timeout` in go2rtc **at the same time**.
-
-- Few RTSP clients: the fullscreen view and the microphone go through go2rtc. The preview uses the integration's own stream, and the main stream is only opened for captures. If you also run Frigate, point it at go2rtc's RTSP restream instead of the camera.
-- Sub stream for live view, `h264Preview_01_sub` (explicit H.264). Measured through go2rtc (10 s sample, Oct 2026):
-
-  | Codec | Resolution | Frame rate | Bit rate |
-  | --- | --- | --- | --- |
-  | H.264 High | 896 × 512 | 15 fps | ~300 kbit/s |
-
-- Main stream for captures only (measured on a test clip: H.264 2560 × 1440 + AAC): snapshot from the HTTP snapshot endpoint, 2-minute clip from the *Clear* stream.
-- Wake-up delay: leaving privacy mode, the camera reopens its API then its streams (6 s measured for the API, up to ~30 s for streams). The capture scripts wait for the entity, then a bit more, before capturing.
-
-## PTZ pulses
-
-The integration's PTZ buttons start a **continuous** move until Stop or the end stop. Each arrow calls a script: move, 250 ms, Stop (sent even if the move reports an error), which matches a short tap in the official app. Change `milliseconds` in the four scripts for a bigger or smaller step.
-
-## Snapshot and clip
-
-Both scripts lift privacy mode if it's on, wait until the camera has been back for a few seconds (also when you lifted privacy mode by hand just before), capture to `/media/reolink`, then put privacy mode back. They share `input_boolean.camera_privacy_to_restore`: the script that lifts privacy mode turns it on, and the last of the two to finish restores privacy mode. So a snapshot taken during a clip doesn't put privacy mode back and cut the clip.
-
-If Home Assistant restarts during a capture, or the camera is unreachable at the end, the helper is still on. The automation sees it and restores privacy mode as soon as the camera answers.
-
-`camera.record` never returns when the stream sends nothing (checked on 2026.12.2 with a server that stays silent, one that answers without video, and a closed port). So the recording runs in its own script, `camera_record_file`, and the clip script waits for it 3 minutes at most.
-
-Home Assistant reports no error when a camera is unavailable or answers without an image. The notification says "saved" only if the file is on the disk and isn't empty.
-
-## Push-to-talk card
-
-The camera has two-way audio: an RTSP `DESCRIBE` with `Require: www.onvif.org/ver20/backchannel` exposes an extra `sendonly` audio track (PCMU). go2rtc carries it (`#backchannel=1`).
-
-WebRTC Camera 3.6.1 opens the microphone as soon as the card is displayed and keeps it open, with no button. [`ptt-camera-card.js`](ptt-camera-card.js) extends go2rtc's `VideoRTC`:
-
-- negotiates the microphone once, **muted**, and unmutes it only while the button is held;
-- mutes on every exit path: release, pointer leaving the button, tab hidden, page closed;
-- keeps the microphone working when the card comes back within the 5 s VideoRTC waits before closing (dashboard re-render, tab hidden then shown), and only releases it on the real disconnection;
-- signs a fresh stream URL on every reconnection (signed URLs expire after 30 s);
-- forces WebRTC (the microphone doesn't exist in the MSE fallback);
-- reports the failure on screen (insecure context, permission denied, no input device, microphone unplugged) instead of failing silently.
-
-```yaml
-type: custom:ptt-camera-card
-url: living_room   # go2rtc stream name, the one with the backchannel source
-```
-
-Home Assistant 2026.12 also has two-way audio for camera entities, as a Labs preview feature that needs HTTPS and WebRTC, and the Reolink integration declares it for cameras that support it on the RTSP protocol. Not tried on the E1 Pro. The card doesn't depend on it.
-
-### Try the card without a camera
-
-Run `python3 -m http.server` in this folder and open `http://localhost:8000/demo/`. It's the real card with a drawn picture. The browser asks for the microphone, but nothing is recorded or sent.
-
-## Local only
-
-- The camera is controlled through its local HTTP API (the integration's).
-- The dashboard works with P2P disabled in the camera, the camera clock synced to a local NTP server and Reolink's domains blocked at the DNS (AdGuard Home).
-- Recordings stay on the server.
-
-## Notes
-
-- Privacy mode shuts down the camera's API and streams: almost every entity of the camera becomes `unavailable` (the integration docs say so too) and the logs fill with demux/timeout errors. Not a failure; check the switch first.
-- go2rtc's API echoes its source URLs, camera password included, to any client. Set `api.username`/`password` before exposing port 1984, and test from another machine (local requests bypass auth by default).
-- go2rtc warnings contain the full source URL, and Home Assistant copies them into its log. A filter drops only the lines with credentials; a filter applies to one exact logger, so add one line per camera entity:
-
-  ```yaml
-  logger:
-    filters:
-      homeassistant.components.go2rtc.server:
-        - 'rtsp://[^:/@ ]+:[^@ ]+@'
-      homeassistant.components.stream.stream.camera.living_room_fluent:
-        - 'rtsp://[^:/@ ]+:[^@ ]+@'
-  ```
+- [Entity names](docs/entities.md): the list the files expect, and how to get them in another language.
+- [Notes](docs/notes.md): what leaves your network, streams, PTZ pulses, captures, how the card works, passwords in the logs.
+- [Changelog](CHANGELOG.md)
 
 ## Checks
 
 Each push runs markdownlint, a link check, yamllint, `node --check`, the card's tests (`node --test tests/card.test.mjs`), the snapshot and clip scripts and the automation run in a Home Assistant test instance with a fake camera (`tests/test_scripts.py`), a consistency check of the YAML files (`python3 tests/check_config.py`: entity names against a list taken from the integration's English names in 2026.12, scripts, go2rtc stream, placeholders only) and the HACS validation.
-
-What changed between versions is in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Credits
 

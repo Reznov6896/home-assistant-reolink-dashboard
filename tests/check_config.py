@@ -139,10 +139,19 @@ def main():
     if f"Home Assistant {minimum.rsplit('.', 1)[0]} or newer" not in readme:
         problems.append(f"README.md and hacs.json ({minimum}) don't ask for the same Home Assistant version")
 
-    # files listed in the README exist
-    for link in re.findall(r"\]\(([^)#:]+)\)", readme):
-        if not (ROOT / link).exists():
-            problems.append(f"README.md links to a missing file: {link}")
+    # files listed in the pages exist
+    for page in [ROOT / "README.md", *(ROOT / "docs").glob("*.md")]:
+        for link in re.findall(r"\]\(([^)#:]+)(?:#[^)]*)?\)", page.read_text(encoding="utf-8")):
+            if not (page.parent / link).exists():
+                problems.append(f"{page.name} links to a missing file: {link}")
+
+    # docs/entities.md lists the entities of the files, no more, no less
+    used = {eid for name in ("dashboard.yaml", "scripts.yaml", "automations.yaml")
+            for eid in ENTITY_RE.findall((ROOT / name).read_text(encoding="utf-8")) if f".{PREFIX}" in eid}
+    rows = re.findall(r"^\| `(\w+)\.` \| (.+) \|$", (ROOT / "docs" / "entities.md").read_text(encoding="utf-8"), re.MULTILINE)
+    listed = {f"{domain}.{name}" for domain, names in rows for name in re.findall(r"`(\w+)`", names)}
+    if used != listed:
+        problems.append(f"docs/entities.md and the files differ: {sorted(used ^ listed)}")
 
     if problems:
         print("\n".join(problems))
